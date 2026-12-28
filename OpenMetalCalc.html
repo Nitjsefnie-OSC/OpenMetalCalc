@@ -87,6 +87,20 @@
 </section><section class="panel" aria-live="polite"><h2>Results</h2><div class="metric"><span id="mainLabel">Theoretical weight</span><strong id="mainValue">—</strong></div><div class="details" id="details"></div>
 <div id="inverseWrap"><div class="divider"></div><h3>Mass → length</h3><label class="field">Available weight (kg)<input type="number" id="inverseKg" value="100" min="0" step="any"></label><div class="metric"><span>Equivalent length</span><strong id="inverseValue">—</strong></div></div>
 <div class="actions"><button class="btn" id="addBOM" type="button">Add to list</button><button class="btn secondary" id="copy" type="button">Copy result</button><span id="copyStatus" class="hint" role="status"></span></div><p class="note" id="warning">Theoretical estimates only. Actual mass varies by tolerances, exact density and geometry. Do not use for pressure design or certification.</p></section></div>
+<section class="panel reference">
+<h2>Tube nesting clearance</h2>
+<p class="sub">Compare ideal concentric tube dimensions in millimetres. This is a geometric check only.</p>
+<form id="tubeFitForm">
+<div class="fields">
+<label class="field">Outer tube outside diameter (mm)<input id="tubeOuter" type="number" min="0" step="any" value="60" required></label>
+<label class="field">Outer tube wall thickness (mm)<input id="tubeWall" type="number" min="0" step="any" value="3" required></label>
+<label class="field">Inner tube outside diameter (mm)<input id="tubeInner" type="number" min="0" step="any" value="52" required></label>
+</div>
+<div class="actions"><button class="btn" type="submit">Check clearance</button></div>
+</form>
+<p id="tubeFitResult" role="status" aria-live="polite"></p>
+<p class="note">Nominal geometry only. Actual fit depends on dimensional tolerances, ovality and surface condition. No fit certification.</p>
+</section>
 <section class="panel bom"><h2>Material list</h2><p class="sub">Build a bill of materials during this session, then export it as CSV.</p>
 <div id="bomEmpty" class="hint">No lines added yet.</div><div class="table-scroll"><table><thead><tr><th>Shape</th><th>Dimensions</th><th>Density</th><th>Pieces</th><th>Mass (kg)</th><th>Value</th><th></th></tr></thead><tbody id="bomRows"></tbody></table></div>
 <div class="bom-summary"><strong id="bomTotal">0 kg</strong><span id="bomCount"></span><span class="hint" id="bomValue"></span></div><div class="actions"><button class="btn" id="export" type="button">Export CSV</button><button class="btn secondary" id="clearBOM" type="button">Clear list</button><span id="bomStatus" class="hint" role="status"></span></div></section><details class="panel reference"><summary>Unit converter and reference notes</summary><div class="fields" style="margin-top:15px"><label class="field">Millimetres<input id="mm" type="number" min="0" step="any" value="25.4"></label><label class="field">Inches<input id="inches" type="number" min="0" step="any" value="1"></label><label class="field">Kilograms<input id="kg" type="number" min="0" step="any" value="1"></label><label class="field">Pounds<input id="lb" type="number" min="0" step="any" value="2.20462262"></label></div><p class="hint">25.4 mm = 1 inch exactly. NB/DN and NPS are nominal pipe designations, not a direct physical inch conversion.</p><p class="hint">Limited stainless-pipe size reference: <a href="https://www.skfitting.com/en/standard-hub/asme-b36-19-pipe-dimensions/" target="_blank" rel="noopener">S.K. Fitting Valve dimensional reference</a>. Verify actual standard, edition and material specification before procurement.</p></details>
@@ -139,6 +153,19 @@
     if(removed>=grossArea)throw new Error('Hole area must be smaller than ring area.');
     return {grossKg:grossArea*t*density/1e6,removedKg:removed*t*density/1e6,kg:(grossArea-removed)*t*density/1e6};
   }
+  // Ideal concentric geometry only; no allowance for manufacturing tolerances.
+  function tubeClearance(outerOD,wall,innerOD){
+    outerOD=num(outerOD,'Outer tube outside diameter');
+    wall=num(wall,'Outer tube wall thickness');
+    innerOD=num(innerOD,'Inner tube outside diameter');
+    if(2*wall>=outerOD)throw new Error('Wall thickness must be less than half the outer tube diameter.');
+    const bore=outerOD-2*wall;
+    const raw=bore-innerOD;
+    // Suppress only floating-point roundoff at equality, not a physical tolerance.
+    const roundoff=Number.EPSILON*Math.max(outerOD,innerOD)*4;
+    const diametral=Math.abs(raw)<=roundoff?0:raw;
+    return {bore,diametral,radial:diametral/2,status:diametral>0?'clearance':diametral<0?'interference':'zero'};
+  }
   function mass(length,kgPerM,pieces=1){return num(length,'Length')*num(kgPerM,'Weight per meter')*integer(pieces,'Pieces');}
   function lengthFromMass(kg,kgPerM){return num(kg,'Mass',0,true)/num(kgPerM,'Weight per meter');}
   function pipeLookup(dn,schedule){const p=pipeSizes.find(x=>x.dn===Number(dn));if(!p||!Object.hasOwn(p.walls,schedule))throw new Error('This pipe size or schedule is not available in the reference.');return {od:p.od,t:p.walls[schedule],dn:p.dn,nps:p.nps};}
@@ -149,7 +176,7 @@
   function bomTotals(rows){if(!Array.isArray(rows))throw new Error('BOM must be an array.');return rows.reduce((acc,r)=>({count:acc.count+1,pieces:acc.pieces+integer(r.pieces,'Pieces'),kg:acc.kg+num(r.kg,'Line mass'),value:acc.value+(r.value===null||r.value===undefined?0:num(r.value,'Line value',0,true)),priced:acc.priced+(r.value===null||r.value===undefined?0:1)}),{count:0,pieces:0,kg:0,value:0,priced:0});}
   function csvCell(value){const s=String(value??'');const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';}
   function bomCSV(rows){bomTotals(rows);const header=['shape','dimensions','density_g_cm3','pieces','theoretical_mass_kg','estimated_value'];return [header.map(csvCell).join(','),...rows.map(r=>[r.shape,r.dimensions,r.density,r.pieces,Number(r.kg).toFixed(6),r.value===null||r.value===undefined?'':Number(r.value).toFixed(2)].map(csvCell).join(','))].join('\r\n')+'\r\n';}
-  return {materials,pipeSizes,pipe,rectangular,bar,hexBar,bend,reducer,plate,flange,mass,lengthFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomCSV,integer,num};
+  return {materials,pipeSizes,tubeClearance,pipe,rectangular,bar,hexBar,bend,reducer,plate,flange,mass,lengthFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomCSV,integer,num};
 });
 </script><script>'use strict';
 const M=OpenMetal, $=id=>document.getElementById(id);
@@ -218,5 +245,16 @@ $('addBOM').onclick=()=>{calculate();if(!last)return;bom.push({shape:last.shape,
 $('clearBOM').onclick=()=>{bom=[];renderBOM();$('bomStatus').textContent='List cleared.';};
 $('export').onclick=()=>{const blob=new Blob([M.bomCSV(bom)],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);let a=document.createElement('a');a.href=url;a.download='openmetalcalc-bom.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 render();materialChange();renderBOM();
+
+function showTubeClearance(){
+ try{
+  const r=M.tubeClearance($('tubeOuter').value,$('tubeWall').value,$('tubeInner').value);
+  const label={clearance:'Positive clearance',zero:'Zero clearance',interference:'Interference'}[r.status];
+  $('tubeFitResult').textContent=label+' | Bore: '+fmt(r.bore,6)+' mm | Diametral: '+fmt(r.diametral,6)+' mm | Radial: '+fmt(r.radial,6)+' mm';
+ }catch(e){$('tubeFitResult').textContent=e.message;}
+}
+$('tubeFitForm').addEventListener('submit',e=>{e.preventDefault();showTubeClearance();});
+$('tubeFitForm').addEventListener('input',showTubeClearance);
+showTubeClearance();
 </script>
 </body></html>
