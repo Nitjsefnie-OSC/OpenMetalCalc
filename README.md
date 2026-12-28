@@ -1,0 +1,74 @@
+# OpenMetalCalc
+
+An independent, offline metal-mass calculator for engineering students, fabricators and estimators. No accounts, telemetry, network requests or proprietary business datasets are required.
+
+## Quick start
+
+Open `index.html` in a browser (keep core.js and app.js next to it), or generate the portable single-file application:
+
+```sh
+npm run build
+```
+
+Open `OpenMetalCalc.html`. To use the core calculations with Node:
+
+```js
+const m = require('./core.js');
+console.log(m.pipe(60.32, 3.91, 7.9).kgPerM);
+```
+
+## Included
+
+- Circular pipes and tubes: custom dimensions or limited nominal stainless pipe size/schedule lookup.
+- Square/rectangular hollow sections: ideal sharp-corner model.
+- Flat flange rings and discs: simple circular through bolt holes with geometry checks.
+- Solid round and hex bars, plates, ideal pipe bends and straight concentric reducer shells.
+- Mass-to-length, mm-to-inch and kg-to-lb conversion.
+- Session-only material/BOM list with CSV export and formula-injection protection for text cells.
+- Typical editable density inputs, piece quantity and optional price per kg.
+
+## Calculations and limits
+
+All geometric dimensions use mm except per-piece length (m). Density is in g/cm³. Cross-sectional area × density / 1000 gives kg/m; volume in mm³ × density / 1,000,000 gives kg. Pipe area = πt(D−t). Actual weight differs due to dimensional tolerances, welds, corner radii, temperature, density and machining. Reference dimensions are limited nominal estimates, not a replacement for a current verified standard or supplier drawing. Flat flange excludes hubs, raised faces and complex reliefs. Bend uses constant circular section swept along a circular centerline. Reducer is a straight frustum model with constant radial wall, not a formed fitting model. BOM values assume all priced lines use the same currency and are not tax/discount calculations. This is **not** a pressure design tool, certification tool, or standards compliance checker.
+
+## Reference provenance
+
+- Stainless nominal pipe sizes: S.K. Fitting Valve dimensional reference (a limited subset of common sizes, not an official standard edition): https://www.skfitting.com/en/standard-hub/asme-b36-19-pipe-dimensions/
+- Inconel 600/625 and Incoloy 825: public BSEE report 509aa, Table 3: https://www.bsee.gov/sites/bsee.gov/files/tap-technical-assessment-program/509aa.pdf
+- Monel 400: https://www.specialmetals.com/documents/technical-bulletins/monel-alloy-400.pdf
+- Hastelloy C-276: https://haynesintl.com/wp-content/uploads/2024/09/c-276.pdf
+- Titanium Grade 2: https://www.smithsadvanced.com/assets/pdf/cp-grade-2-titanium-tube.pdf
+- Stainless 304L, 316L, duplex, generic carbon steel and aluminium: typical estimation densities, not grade-specific certified constants. User can override every value.
+
+Trade names belong to their respective owners. Reference data are factual values attributed to their sources; source documents are not redistributed or licensed by this project.
+
+## Development
+
+Node.js 18 or later. No package installation required.
+
+```sh
+npm test
+npm run build
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [ROADMAP.md](ROADMAP.md), and [CHANGELOG.md](CHANGELOG.md). MIT license applies to original project code; see reference provenance for external data.
+
+## Roadmap
+
+- Additional sourced schedule families with edition-specific provenance.
+- Rounded-corner hollow section estimates.
+- Metric/imperial input mode and pressure-independent fitting geometry.
+- Validated CSV import, bulk calculations and flexible reporting.
+- Accessibility and translations.
+
+## Optional browser smoke test
+
+The dependency-free formula tests run locally. The optional browser test requires Node.js 22+, Playwright and Chromium:
+
+```sh
+npm install --no-save --package-lock=false playwright@1.62.1
+npx playwright install chromium
+npm run test:browser
+```
+
+The browser test is designed for CI; browser execution also requires working browser binaries.

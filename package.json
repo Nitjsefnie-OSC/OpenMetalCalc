@@ -1,0 +1,10 @@
+{
+  "name": "openmetalcalc",
+  "version": "0.2.0",
+  "description": "Offline, open-source theoretical metal mass calculators",
+  "private": true,
+  "main": "core.js",
+  "scripts": {"test": "node --test tests/*.test.js", "build": "node build.js", "test:browser": "npm run build && node tests/browser-smoke.js"},
+  "license": "MIT",
+  "engines": {"node": ">=18"}
+}

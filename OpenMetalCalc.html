@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenMetalCalc — Metal weight toolkit</title>
+<style>
+:root{font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#e8f0f2;background:#0c1419;color-scheme:dark;--bg:#111e25;--line:#2a3940;--muted:#a2b5bd;--accent:#59d5b1}*{box-sizing:border-box}body{margin:0}button,select,input{font:inherit}header{border-bottom:1px solid var(--line);padding:24px max(24px,calc((100% - 1130px)/2));display:flex;justify-content:space-between;align-items:center;gap:20px}h1{font-size:22px;margin:0;letter-spacing:-.5px}header p{margin:3px 0 0;color:var(--muted);font-size:13px}.pill{border:1px solid #315e56;color:var(--accent);border-radius:99px;padding:6px 12px;font-size:12px;white-space:nowrap}main{max-width:1178px;padding:30px 24px;margin:auto}h2{margin:0 0 8px;font-size:25px;letter-spacing:-.4px}.sub{color:var(--muted);margin:0 0 22px}.layout{display:grid;grid-template-columns:1.15fr .85fr;gap:20px}.panel{background:var(--bg);border:1px solid var(--line);padding:23px;border-radius:16px}.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}.tabs button{padding:10px 12px;border:1px solid var(--line);background:#0f191e;color:#c6d3d7;border-radius:8px;cursor:pointer}.tabs button[aria-selected=true]{background:#1b3934;color:#8fe6cb;border-color:#408d79;font-weight:600}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}select,input{width:100%;min-width:0;background:#0c171d;border:1px solid #34464f;color:#fff;border-radius:8px;padding:11px 12px;outline:none}select:focus,input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.full{grid-column:1/-1}.divider{border-top:1px solid var(--line);margin:20px 0}.btn{border:0;border-radius:9px;background:var(--accent);color:#10251e;font-weight:700;padding:12px 18px;cursor:pointer;min-height:42px}.btn.secondary{background:transparent;color:var(--accent);border:1px solid #43645d}.actions{display:flex;gap:10px;margin-top:21px}.hint{font-size:12px;color:var(--muted);margin:10px 0 0}.metric{background:#0e1a20;border:1px solid var(--line);border-radius:12px;padding:17px;margin:12px 0}.metric strong{font-size:33px;letter-spacing:-.8px;display:block;color:var(--accent);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.metric span{color:var(--muted);font-size:13px}.metric small{font-size:15px;color:#d5e5e7}.details{display:grid;gap:10px;margin:16px 0}.detail{display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding-bottom:9px;color:var(--muted)}.detail b{color:#e8f0f2;text-align:right;overflow-wrap:anywhere}.error{color:#ffaeae;background:#34242a;padding:12px;border-radius:8px;margin-top:14px}.note{border-left:3px solid #53737b;padding:8px 12px;margin:16px 0;color:var(--muted);font-size:12px}.reference{margin-top:22px}.bom{margin-top:22px}.table-scroll{overflow:auto;max-width:100%}table{border-collapse:collapse;width:100%;font-size:13px;min-width:640px}th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--line)}th{color:var(--muted);white-space:nowrap}.compact{font-size:12px;padding:6px 9px;min-height:0}.btn:disabled{opacity:.45;cursor:not-allowed}.bom-summary{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;margin-top:15px}.bom-summary strong{font-size:24px;color:var(--accent)}.reference summary{cursor:pointer;color:var(--accent);font-weight:600}.reference a{color:var(--accent);overflow-wrap:anywhere}footer{max-width:1178px;margin:0 auto;padding:18px 24px;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}@media(max-width:800px){.layout{grid-template-columns:1fr}header{padding:20px}main{padding:20px 14px}.panel{padding:18px}.fields{gap:12px}.metric strong{font-size:28px}}@media(max-width:400px){.fields{grid-template-columns:1fr}.pill{display:none}}
+</style></head>
+<body><header><div><h1>OpenMetalCalc</h1><p>Open-source industrial material calculator</p></div><span class="pill">Offline · v0.2</span></header>
+<main><h2>Calculate material weight</h2><p class="sub">Choose a shape, enter dimensions and calculate a theoretical mass using material density.</p><div class="layout"><section class="panel">
+<div class="tabs" id="tabs" role="tablist" aria-label="Shape"></div>
+<form id="calc"><div class="fields" id="inputs"></div><div class="divider"></div><div class="fields">
+<label class="field">Material<select id="material"></select></label>
+<label class="field">Density (g/cm³)<input id="density" type="number" step="any" min="0.001" value="7.90" required></label>
+</div><p class="hint" id="source"></p><div class="actions"><button class="btn" type="submit">Calculate</button><button class="btn secondary" type="button" id="reset">Reset shape</button></div><div id="error" class="error" hidden role="alert"></div></form>
+</section><section class="panel" aria-live="polite"><h2>Results</h2><div class="metric"><span id="mainLabel">Theoretical weight</span><strong id="mainValue">—</strong></div><div class="details" id="details"></div>
+<div id="inverseWrap"><div class="divider"></div><h3>Mass → length</h3><label class="field">Available weight (kg)<input type="number" id="inverseKg" value="100" min="0" step="any"></label><div class="metric"><span>Equivalent length</span><strong id="inverseValue">—</strong></div></div>
+<div class="actions"><button class="btn" id="addBOM" type="button">Add to list</button><button class="btn secondary" id="copy" type="button">Copy result</button><span id="copyStatus" class="hint" role="status"></span></div><p class="note" id="warning">Theoretical estimates only. Actual mass varies by tolerances, exact density and geometry. Do not use for pressure design or certification.</p></section></div>
+<section class="panel bom"><h2>Material list</h2><p class="sub">Build a bill of materials during this session, then export it as CSV.</p>
+<div id="bomEmpty" class="hint">No lines added yet.</div><div class="table-scroll"><table><thead><tr><th>Shape</th><th>Dimensions</th><th>Density</th><th>Pieces</th><th>Mass (kg)</th><th>Value</th><th></th></tr></thead><tbody id="bomRows"></tbody></table></div>
+<div class="bom-summary"><strong id="bomTotal">0 kg</strong><span id="bomCount"></span><span class="hint" id="bomValue"></span></div><div class="actions"><button class="btn" id="export" type="button">Export CSV</button><button class="btn secondary" id="clearBOM" type="button">Clear list</button><span id="bomStatus" class="hint" role="status"></span></div></section><details class="panel reference"><summary>Unit converter and reference notes</summary><div class="fields" style="margin-top:15px"><label class="field">Millimetres<input id="mm" type="number" min="0" step="any" value="25.4"></label><label class="field">Inches<input id="inches" type="number" min="0" step="any" value="1"></label><label class="field">Kilograms<input id="kg" type="number" min="0" step="any" value="1"></label><label class="field">Pounds<input id="lb" type="number" min="0" step="any" value="2.20462262"></label></div><p class="hint">25.4 mm = 1 inch exactly. NB/DN and NPS are nominal pipe designations, not a direct physical inch conversion.</p><p class="hint">Limited stainless-pipe size reference: <a href="https://www.skfitting.com/en/standard-hub/asme-b36-19-pipe-dimensions/" target="_blank" rel="noopener">S.K. Fitting Valve dimensional reference</a>. Verify actual standard, edition and material specification before procurement.</p></details>
+</main><footer>OpenMetalCalc · Independent community project · Theoretical mass only · MIT-licensed source</footer>
+<script>(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.OpenMetal=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const materials = [
+    {name:'Stainless 304 / 304L',density:7.90,source:'Typical engineering estimate; check material certificate'},
+    {name:'Stainless 316 / 316L',density:8.00,source:'Typical engineering estimate; check material certificate'},
+    {name:'Duplex 2205',density:7.80,source:'Typical engineering estimate; check material certificate'},
+    {name:'Inconel 600',density:8.47,source:'BSEE report 509aa, Table 3'},
+    {name:'Inconel 625',density:8.44,source:'BSEE report 509aa, Table 3'},
+    {name:'Incoloy 825',density:8.14,source:'BSEE report 509aa, Table 3'},
+    {name:'Monel 400',density:8.80,source:'Special Metals technical bulletin'},
+    {name:'Hastelloy C-276',density:8.89,source:'Haynes International C-276 datasheet'},
+    {name:'Titanium Grade 2',density:4.51,source:'Smiths Advanced Metals technical datasheet'},
+    {name:'Carbon steel (typical)',density:7.85,source:'Typical engineering estimate'},
+    {name:'Aluminium (typical)',density:2.70,source:'Typical engineering estimate'}
+  ];
+  // Nominal dimensional reference for a limited set of common stainless pipe sizes.
+  // Verify actual pipe specification before ordering. Values are millimetres.
+  const pipeSizes = [
+    ['1/2',15,21.34,1.65,2.11,2.77,3.73],
+    ['3/4',20,26.67,1.65,2.11,2.87,3.91],
+    ['1',25,33.40,1.65,2.77,3.38,4.55],
+    ['1 1/4',32,42.16,1.65,2.77,3.56,4.85],
+    ['1 1/2',40,48.26,1.65,2.77,3.68,5.08],
+    ['2',50,60.32,1.65,2.77,3.91,5.54],
+    ['2 1/2',65,73.02,2.11,3.05,5.16,7.01],
+    ['3',80,88.90,2.11,3.05,5.49,7.62],
+    ['4',100,114.30,2.11,3.05,6.02,8.56],
+    ['5',125,141.30,2.77,3.40,6.55,9.52],
+    ['6',150,168.28,2.77,3.40,7.11,10.97],
+    ['8',200,219.08,2.77,3.76,8.18,12.70],
+    ['10',250,273.0,3.40,4.19,9.27,12.70],
+    ['12',300,323.8,3.96,4.57,9.52,12.70]
+  ].map(([nps,dn,od,s5,s10,s40,s80])=>({nps,dn,od,walls:{'5S':s5,'10S':s10,'40S':s40,'80S':s80}}));
+  function num(v,label,min=0,allowZero=false){if(v===null||v===undefined||!['number','string'].includes(typeof v)||(typeof v==='string'&&!/^\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?\s*$/i.test(v)))throw new Error(label+' is required.');const n=Number(v);if(!Number.isFinite(n)||n<min||(!allowZero&&n===0))throw new Error(label+' must be '+(allowZero?'non-negative':'positive')+'.');return n;}
+  function integer(v,label,allowZero=false){const n=num(v,label,0,allowZero);if(!Number.isInteger(n))throw new Error(label+' must be a whole number.');return n;}
+  function massPerMeter(area,density){return num(area,'Cross-sectional area')*num(density,'Density')/1000;}
+  function pipe(od,t,density){od=num(od,'Outer diameter');t=num(t,'Wall thickness');if(2*t>=od)throw new Error('Wall thickness must be less than half the outside diameter.');const area=Math.PI*t*(od-t);return {area,kgPerM:massPerMeter(area,density),id:od-2*t};}
+  function rectangular(w,h,t,density){w=num(w,'Width');h=num(h,'Height');t=num(t,'Wall thickness');if(2*t>=Math.min(w,h))throw new Error('Wall thickness must be less than half the smaller outside dimension.');const area=w*h-(w-2*t)*(h-2*t);return {area,kgPerM:massPerMeter(area,density)};}
+  function bar(d,density){d=num(d,'Diameter');let area=Math.PI*d*d/4;return {area,kgPerM:massPerMeter(area,density)};}
+  function hexBar(af,density){af=num(af,'Across flats');const area=Math.sqrt(3)/2*af*af;return {area,kgPerM:massPerMeter(area,density)};}
+  function bend(od,t,r,angle,density){const p=pipe(od,t,density);r=num(r,'Centerline radius');angle=num(angle,'Angle');if(r<=Number(od)/2)throw new Error('Centerline radius must exceed half the outside diameter.');if(angle>360)throw new Error('Angle cannot exceed 360 degrees.');const arcLength=angle*Math.PI/180*r/1000;return {kg:p.kgPerM*arcLength,arcLength,area:p.area};}
+  function reducer(large,small,t,height,density){large=num(large,'Large outside diameter');small=num(small,'Small outside diameter');t=num(t,'Radial wall');height=num(height,'Axial height');density=num(density,'Density');if(small>large)throw new Error('Small end cannot exceed large end.');if(2*t>=small)throw new Error('Radial wall must be less than half the small end diameter.');const frustum=(a,b)=>Math.PI*height*(a*a+a*b+b*b)/12;return {kg:(frustum(large,small)-frustum(large-2*t,small-2*t))*density/1e6};}
+  function plate(w,l,t,density){w=num(w,'Width');l=num(l,'Length');t=num(t,'Thickness');density=num(density,'Density');return {kg:w*l*t*density/1e6};}
+  function flange(od,id,t,density,n=0,hole=0,pcd=0){od=num(od,'Outside diameter');id=num(id,'Inside diameter',0,true);t=num(t,'Thickness');density=num(density,'Density');n=integer(n,'Hole count',true);if(id>=od)throw new Error('Inside diameter must be smaller than outside diameter.');let grossArea=Math.PI*(od*od-id*id)/4,removed=0;
+    if(n){hole=num(hole,'Bolt-hole diameter');pcd=num(pcd,'Bolt circle diameter');if((id>0&&pcd-hole<id)||pcd+hole>od||pcd<hole)throw new Error('Bolt holes must fit entirely inside the ring.');if(n>1&&pcd*Math.sin(Math.PI/n)<hole)throw new Error('Bolt holes overlap.');removed=n*Math.PI*hole*hole/4;}
+    if(removed>=grossArea)throw new Error('Hole area must be smaller than ring area.');
+    return {grossKg:grossArea*t*density/1e6,removedKg:removed*t*density/1e6,kg:(grossArea-removed)*t*density/1e6};
+  }
+  function mass(length,kgPerM,pieces=1){return num(length,'Length')*num(kgPerM,'Weight per meter')*integer(pieces,'Pieces');}
+  function lengthFromMass(kg,kgPerM){return num(kg,'Mass',0,true)/num(kgPerM,'Weight per meter');}
+  function pipeLookup(dn,schedule){const p=pipeSizes.find(x=>x.dn===Number(dn));if(!p||!Object.hasOwn(p.walls,schedule))throw new Error('This pipe size or schedule is not available in the reference.');return {od:p.od,t:p.walls[schedule],dn:p.dn,nps:p.nps};}
+  function mmToIn(mm){return num(mm,'Millimetres',0,true)/25.4;}
+  function inToMm(inches){return num(inches,'Inches',0,true)*25.4;}
+  function kgToLb(kg){return num(kg,'Kilograms',0,true)/0.45359237;}
+  function lbToKg(lb){return num(lb,'Pounds',0,true)*0.45359237;}
+  function bomTotals(rows){if(!Array.isArray(rows))throw new Error('BOM must be an array.');return rows.reduce((acc,r)=>({count:acc.count+1,pieces:acc.pieces+integer(r.pieces,'Pieces'),kg:acc.kg+num(r.kg,'Line mass'),value:acc.value+(r.value===null||r.value===undefined?0:num(r.value,'Line value',0,true)),priced:acc.priced+(r.value===null||r.value===undefined?0:1)}),{count:0,pieces:0,kg:0,value:0,priced:0});}
+  function csvCell(value){const s=String(value??'');const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';}
+  function bomCSV(rows){bomTotals(rows);const header=['shape','dimensions','density_g_cm3','pieces','theoretical_mass_kg','estimated_value'];return [header.map(csvCell).join(','),...rows.map(r=>[r.shape,r.dimensions,r.density,r.pieces,Number(r.kg).toFixed(6),r.value===null||r.value===undefined?'':Number(r.value).toFixed(2)].map(csvCell).join(','))].join('\r\n')+'\r\n';}
+  return {materials,pipeSizes,pipe,rectangular,bar,hexBar,bend,reducer,plate,flange,mass,lengthFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomCSV,integer,num};
+});
+</script><script>'use strict';
+const M=OpenMetal, $=id=>document.getElementById(id);
+const defs={
+ pipe:{name:'Pipe / tube',fields:[['od','Outside diameter (mm)',60.32],['t','Wall thickness (mm)',3.91],['length','Length per piece (m)',1],['pieces','Pieces',1]],note:'Circular pipe or tube, plain ends, uniform wall.'},
+ rhs:{name:'Square / rectangular tube',fields:[['w','Outside width (mm)',150],['h','Outside height (mm)',150],['t','Wall thickness (mm)',10],['length','Length per piece (m)',1],['pieces','Pieces',1]],note:'Ideal sharp-corner section; actual rounded corner mass may differ.'},
+ flange:{name:'Ring / flat flange',fields:[['od','Outside diameter (mm)',200],['id','Bore diameter (mm)',100,0],['t','Thickness (mm)',20],['n','Bolt-hole count',8,0],['hole','Bolt-hole diameter (mm)',18,0],['pcd','Bolt-circle diameter (mm)',150,0],['pieces','Pieces',1]],note:'Flat ring or disc with simple through holes only; excludes hub, raised face, grooves and machining allowances.'},
+ bar:{name:'Round bar',fields:[['od','Diameter (mm)',50],['length','Length per piece (m)',1],['pieces','Pieces',1]],note:'Solid round bar.'},
+ hex:{name:'Hex bar',fields:[['af','Across flats (mm)',30],['length','Length per piece (m)',1],['pieces','Pieces',1]],note:'Regular solid hexagonal section using across-flats dimension.'},
+ bend:{name:'Pipe bend',fields:[['od','Outside diameter (mm)',60.32],['t','Wall thickness (mm)',3.91],['radius','Centerline radius (mm)',76.2],['angle','Bend angle (degrees)',90],['pieces','Pieces',1]],note:'Ideal constant circular cross-section along a circular centerline, without tangents or forming variation.'},
+ reducer:{name:'Conical reducer',fields:[['od','Large outside diameter (mm)',114.3],['small','Small outside diameter (mm)',60.3],['t','Radial wall (mm)',4],['height','Straight axial height (mm)',100],['pieces','Pieces',1]],note:'Ideal straight concentric frustum, constant radial (not normal) thickness; does not model formed fitting ends or transitions.'},
+ plate:{name:'Plate / flat stock',fields:[['w','Width (mm)',1000],['l','Length (mm)',2000],['t','Thickness (mm)',5],['pieces','Pieces',1]],note:'Uniform solid rectangular plate.'}
+};
+let shape='pipe',last=null,bom=[];
+const fmt=(x,d=3)=>Number(x).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d});
+function render(){
+ $('tabs').innerHTML='';
+ Object.entries(defs).forEach(([key,def])=>{let b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(shape===key));b.textContent=def.name;b.onclick=()=>{shape=key;render();};$('tabs').appendChild(b);});
+ let html='';
+ if(shape==='pipe')html='<label class="field">NB / NPS reference<select id="nb"><option value="">Custom OD and wall</option>'+M.pipeSizes.map(p=>'<option value="'+p.dn+'" '+(p.dn===50?'selected':'')+'>'+p.dn+' NB / '+p.nps+' in</option>').join('')+'</select></label><label class="field">Schedule<select id="schedule">'+['5S','10S','40S','80S'].map(s=>'<option '+(s==='40S'?'selected':'')+'>'+s+'</option>').join('')+'</select></label>';
+ html+=defs[shape].fields.map(([k,label,val,min])=>'<label class="field">'+label+'<input id="f_'+k+'" type="number" min="'+(min??0.000001)+'" step="'+(['pieces','n'].includes(k)?'1':'any')+'" value="'+val+'" required></label>').join('');
+ html+='<label class="field full">Optional price per kg (any currency)<input id="rate" type="number" min="0" step="any" placeholder="Leave blank for weight only"></label>';
+ $('inputs').innerHTML=html;
+ if(shape==='pipe'){
+  const apply=()=>{if(!$('nb').value){$('schedule').disabled=true;return;}$('schedule').disabled=false;const p=M.pipeLookup($('nb').value,$('schedule').value);$('f_od').value=p.od;$('f_t').value=p.t;};
+  $('nb').onchange=()=>{apply();calculate();};$('schedule').onchange=()=>{apply();calculate();};['f_od','f_t'].forEach(k=>$(k).addEventListener('input',()=>{$('nb').value='';$('schedule').disabled=true;}));apply();
+ }
+ calculate();
+}
+const val=k=>$('f_'+k).value;
+function calculate(){
+ $('error').hidden=true;let d=$('density').value,quantity,total,result,rows=[],unitsKg,perM=null;
+ try{
+  quantity=M.integer(val('pieces'),'Pieces');
+  if(shape==='pipe'){result=M.pipe(val('od'),val('t'),d);rows.push(['Inside diameter',fmt(result.id,2)+' mm']);}
+  else if(shape==='rhs'){result=M.rectangular(val('w'),val('h'),val('t'),d);}
+  else if(shape==='bar'){result=M.bar(val('od'),d);}
+  else if(shape==='hex'){result=M.hexBar(val('af'),d);}
+  else if(shape==='bend'){result=M.bend(val('od'),val('t'),val('radius'),val('angle'),d);rows.push(['Arc centerline length',fmt(result.arcLength)+' m']);}
+  else if(shape==='reducer'){result=M.reducer(val('od'),val('small'),val('t'),val('height'),d);}
+  else if(shape==='flange'){result=M.flange(val('od'),val('id'),val('t'),d,val('n'),val('hole'),val('pcd'));rows.push(['Gross mass per piece',fmt(result.grossKg)+' kg'],['Bolt-hole removal',fmt(result.removedKg)+' kg']);}
+  else{result=M.plate(val('w'),val('l'),val('t'),d);}
+  if(result.kgPerM!==undefined){perM=result.kgPerM;unitsKg=perM*M.num(val('length'),'Length');total=M.mass(val('length'),perM,quantity);rows.push(['Cross-section',fmt(result.area,2)+' mm²'],['Weight per metre',fmt(perM)+' kg/m'],['Total length',fmt(Number(val('length'))*quantity)+' m']);}
+  else{unitsKg=result.kg;total=unitsKg*quantity;}
+  rows.push(['Weight per piece',fmt(unitsKg)+' kg'],['Quantity',String(quantity)],['Density',fmt(Number(d),2)+' g/cm³']);
+  let price=$('rate').value===''?null:total*M.num($('rate').value,'Rate',0,true);if(price!==null)rows.push(['Estimated total value',fmt(price,2)+' (input currency)']);
+  $('mainValue').textContent=fmt(total)+' kg';$('mainLabel').textContent='Total theoretical weight';$('details').replaceChildren();
+  rows.forEach(([k,v])=>{let el=document.createElement('div');el.className='detail';let a=document.createElement('span');a.textContent=k;let b=document.createElement('b');b.textContent=v;el.append(a,b);$('details').append(el);});
+  $('inverseWrap').hidden=perM===null;last={shape:defs[shape].name,total,rows,perM,pieces:quantity,density:Number(d),value:price,dimensions:defs[shape].fields.filter(([k])=>k!=='pieces').map(([k,label])=>label+': '+val(k)).join('; ')};inverse();
+  $('warning').textContent=defs[shape].note+' Theoretical estimate only; verify actual dimensions, density and tolerances before procurement or fabrication. Not for pressure design or certification.';
+ }catch(e){$('error').hidden=false;$('error').textContent=e.message;$('mainValue').textContent='—';$('details').replaceChildren();$('inverseWrap').hidden=true;last=null;}
+}
+function inverse(){if(!last||last.perM===null)return;try{$('inverseValue').textContent=fmt(M.lengthFromMass($('inverseKg').value,last.perM))+' m';}catch(e){$('inverseValue').textContent='—';}}
+$('material').innerHTML=M.materials.map((x,i)=>'<option value="'+i+'">'+x.name+'</option>').join('')+'<option value="custom">Custom density</option>';
+function materialChange(){const key=$('material').value;if(key==='custom'){$('source').textContent='Custom density; use verified material data.';}else{const m=M.materials[Number(key)];$('density').value=m.density;$('source').textContent=m.source;}calculate();}
+$('material').onchange=materialChange;$('density').addEventListener('input',()=>{$('material').value='custom';$('source').textContent='Custom density; use verified material data.';});
+$('calc').addEventListener('submit',e=>{e.preventDefault();calculate();});$('calc').addEventListener('input',()=>calculate());$('reset').onclick=render;$('inverseKg').oninput=inverse;
+$('mm').oninput=()=>{try{$('inches').value=Number(M.mmToIn($('mm').value).toFixed(8));}catch(e){$('inches').value='';}};
+$('inches').oninput=()=>{try{$('mm').value=Number(M.inToMm($('inches').value).toFixed(8));}catch(e){$('mm').value='';}};
+$('copy').onclick=async()=>{if(!last){$('copyStatus').textContent='Calculate first.';return;}const text=last.shape+'\nTotal: '+fmt(last.total)+' kg\n'+last.rows.map(r=>r.join(': ')).join('\n')+'\nTheoretical mass estimate.';try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='Copied';}catch(e){const box=document.createElement('textarea');box.value=text;document.body.append(box);box.select();try{$('copyStatus').textContent=document.execCommand('copy')?'Copied':'Copy unavailable';}catch(e2){$('copyStatus').textContent='Copy unavailable';}box.remove();}};
+$('kg').oninput=()=>{try{$('lb').value=Number(M.kgToLb($('kg').value).toFixed(8));}catch(e){$('lb').value='';}};
+$('lb').oninput=()=>{try{$('kg').value=Number(M.lbToKg($('lb').value).toFixed(8));}catch(e){$('kg').value='';}};
+function renderBOM(){let totals=M.bomTotals(bom);$('bomRows').replaceChildren();for(let i=0;i<bom.length;i++){const r=bom[i];let tr=document.createElement('tr');for(const t of [r.shape,r.dimensions,fmt(r.density,2),String(r.pieces),fmt(r.kg),r.value===null?'—':fmt(r.value,2)]){let td=document.createElement('td');td.textContent=t;tr.append(td);}let td=document.createElement('td'),b=document.createElement('button');b.type='button';b.className='btn secondary compact';b.textContent='Remove';b.setAttribute('aria-label','Remove '+r.shape+' line '+(i+1));b.onclick=()=>{bom.splice(i,1);renderBOM();};td.append(b);tr.append(td);$('bomRows').append(tr);}
+ $('bomCount').textContent=totals.count+' lines · '+totals.pieces+' pieces';$('bomTotal').textContent=fmt(totals.kg)+' kg';$('bomValue').textContent=totals.priced?fmt(totals.value,2)+' ('+totals.priced+' priced lines; same currency assumed)':'No priced lines';$('bomEmpty').hidden=bom.length>0;$('export').disabled=!bom.length;$('clearBOM').disabled=!bom.length;}
+$('addBOM').onclick=()=>{calculate();if(!last)return;bom.push({shape:last.shape,dimensions:last.dimensions,density:last.density,pieces:last.pieces,kg:last.total,value:last.value});renderBOM();$('bomStatus').textContent='Line added.';};
+$('clearBOM').onclick=()=>{bom=[];renderBOM();$('bomStatus').textContent='List cleared.';};
+$('export').onclick=()=>{const blob=new Blob([M.bomCSV(bom)],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);let a=document.createElement('a');a.href=url;a.download='openmetalcalc-bom.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+render();materialChange();renderBOM();
+</script>
+</body></html>
