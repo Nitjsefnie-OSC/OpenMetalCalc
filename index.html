@@ -84,6 +84,17 @@
 <label class="field">Material<select id="material"></select></label>
 <label class="field">Density (g/cm³)<input id="density" type="number" step="any" min="0.001" value="7.90" required></label>
 </div><p class="hint" id="source"></p><div class="actions"><button class="btn" type="submit">Calculate</button><button class="btn secondary" type="button" id="reset">Reset shape</button></div><div id="error" class="error" hidden role="alert"></div></form>
+<form id="cut" hidden>
+  <div class="divider"></div><h3>Blank yield per plate</h3>
+  <div class="fields">
+    <label class="field">Blank width (mm)<input id="cutW" type="number" min="0.000001" step="any" value="400" required></label>
+    <label class="field">Blank length (mm)<input id="cutL" type="number" min="0.000001" step="any" value="300" required></label>
+    <label class="field">Spacing / kerf (mm)<input id="cutGap" type="number" min="0" step="any" value="0" required></label>
+    <label class="field">Orientation<select id="cutRotation"><option value="fixed">As entered</option><option value="allow">Allow 90° rotation</option></select></label>
+  </div>
+  <div class="metric" id="cutResult" role="status"></div>
+  <p class="hint">One rectangular grid per plate. Gaps apply only between blanks. Leftover includes kerf. No edge trim, mixed orientations or irregular nesting.</p>
+</form>
 </section><section class="panel" aria-live="polite"><h2>Results</h2><div class="metric"><span id="mainLabel">Theoretical weight</span><strong id="mainValue">—</strong></div><div class="details" id="details"></div>
 <div id="inverseWrap"><div class="divider"></div><h3>Mass → length</h3><label class="field">Available weight (kg)<input type="number" id="inverseKg" value="100" min="0" step="any"></label><div class="metric"><span>Equivalent length</span><strong id="inverseValue">—</strong></div></div>
 <div class="actions"><button class="btn" id="addBOM" type="button">Add to list</button><button class="btn secondary" id="copy" type="button">Copy result</button><span id="copyStatus" class="hint" role="status"></span></div><p class="note" id="warning">Theoretical estimates only. Actual mass varies by tolerances, exact density and geometry. Do not use for pressure design or certification.</p></section></div>

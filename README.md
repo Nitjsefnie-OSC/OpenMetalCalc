@@ -33,6 +33,14 @@ For a complete example with a material list and CSV export, see the [worked work
 
 All geometric dimensions use mm except per-piece length (m). Density is in g/cm³. Cross-sectional area × density / 1000 gives kg/m; volume in mm³ × density / 1,000,000 gives kg. Pipe area = πt(D−t). Actual weight differs due to dimensional tolerances, welds, corner radii, temperature, density and machining. Reference dimensions are limited nominal estimates, not a replacement for a current verified standard or supplier drawing. Flat flange excludes hubs, raised faces and complex reliefs. Bend uses constant circular section swept along a circular centerline. Reducer is a straight frustum model with constant radial wall, not a formed fitting model. BOM values assume all priced lines use the same currency and are not tax/discount calculations. This is **not** a pressure design tool, certification tool, or standards compliance checker.
 
+### Rectangular blank yield
+
+In **Plate / flat stock**, enter the stock dimensions, then the blank dimensions and the spacing or kerf in mm. Results are per plate. The material list, price and total weight still describe the uncut stock.
+
+Each row needs one fewer gap than blanks. Divide (stock width + gap) by (blank width + gap) and round down. Repeat along the length, then multiply. Allowing rotation compares two complete grids and keeps the orientation entered on a tie. The estimate excludes edge trim, mixed orientations and irregular nesting.
+
+For example, a 1000 × 2000 mm plate fits 12 blanks of 400 × 300 mm at zero spacing, or 15 on a rotated 3 × 5 grid. Subtracting those blanks leaves 200,000 mm², equivalent to 7.9 kg at 5 mm thickness and 7.90 g/cm³. Leftover area includes any material lost to the kerf.
+
 ## Reference provenance
 
 - Stainless nominal pipe sizes: S.K. Fitting Valve dimensional reference (a limited subset of common sizes, not an official standard edition): https://www.skfitting.com/en/standard-hub/asme-b36-19-pipe-dimensions/
