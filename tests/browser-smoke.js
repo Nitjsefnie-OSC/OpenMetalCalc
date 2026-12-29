@@ -4,6 +4,81 @@ const {pathToFileURL}=require('node:url');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 
+// Check native form validity as well as the calculator and BOM paths, since
+// live input updates alone can conceal a blocked Calculate submission.
+async function checkPieces(browser){
+  const valid=[1,2,10,100], invalid=['0','-1','1.5',''];
+  const formatted=kg=>kg.toLocaleString('en-IN',{maximumFractionDigits:3,minimumFractionDigits:3});
+  const viewports=[
+    {viewport:{width:1440,height:1000}},
+    {viewport:{width:375,height:812},isMobile:true,hasTouch:true}
+  ];
+  for(const filename of ['index.html','OpenMetalCalc.html']){
+    for(const options of viewports){
+      const p=await browser.newPage(options);
+      try{
+        const errors=[];p.on('pageerror',e=>errors.push(e.message));
+        await p.goto(pathToFileURL(path.resolve(__dirname,'..',filename)).href);
+        await p.evaluate(()=>{
+          window.calcSubmissions=0;
+          document.querySelector('#calc').addEventListener('submit',()=>window.calcSubmissions++);
+        });
+        const tabs=await p.getByRole('tab').allTextContents();
+        assert.equal(tabs.length,8);
+        for(const name of tabs){
+          await p.getByRole('tab',{name,exact:true}).click();
+          const pieces=p.locator('#f_pieces');
+          const calculate=p.getByRole('button',{name:'Calculate',exact:true});
+          const add=p.getByRole('button',{name:'Add to list'});
+          const context=filename+' '+options.viewport.width+' '+name;
+          const massPerPiece=await p.evaluate(()=>last.total);
+          assert.ok(massPerPiece>0,context+' default mass');
+          let count=0;
+          for(const quantity of valid){
+            await pieces.fill(String(quantity));
+            assert.equal(await pieces.evaluate(el=>el.validity.stepMismatch),false,context+' step mismatch at '+quantity);
+            assert.equal(await p.locator('#calc').evaluate(el=>el.checkValidity()),true,context+' form validity at '+quantity);
+            const before=await p.evaluate(()=>window.calcSubmissions);
+            await calculate.click();
+            assert.equal(await p.evaluate(()=>window.calcSubmissions),before+1,context+' Calculate submits');
+            const expected=formatted(massPerPiece*quantity);
+            assert.equal(await p.locator('#mainValue').innerText(),expected+' kg',context+' calculated total');
+            await add.click();
+            ++count;
+            const row=p.locator('#bomRows tr').last().locator('td');
+            assert.equal(await p.locator('#bomRows tr').count(),count);
+            assert.equal(await row.nth(3).innerText(),String(quantity),context+' list quantity');
+            assert.equal(await row.nth(4).innerText(),expected,context+' list mass');
+          }
+          assert.equal(await p.locator('#bomCount').innerText(),'4 lines · 113 pieces');
+          assert.equal(await p.locator('#bomTotal').innerText(),formatted(massPerPiece*113)+' kg');
+          for(const quantity of invalid){
+            await pieces.fill(quantity);
+            assert.equal(await pieces.evaluate(el=>el.checkValidity()),false,context+' invalid quantity '+JSON.stringify(quantity));
+            const before=await p.evaluate(()=>window.calcSubmissions);
+            await calculate.click();
+            assert.equal(await p.evaluate(()=>window.calcSubmissions),before,context+' invalid submit blocked');
+            assert.equal(await p.locator('#mainValue').innerText(),'—');
+            await add.click();
+            assert.equal(await p.locator('#bomRows tr').count(),count,context+' invalid list insertion blocked');
+          }
+          await p.getByRole('button',{name:'Clear list'}).click();
+        }
+        // Other numeric fields retain decimal support; bolt holes retain zero.
+        await p.getByRole('tab',{name:'Plate / flat stock'}).click();
+        await p.locator('#f_w').fill('10.5');
+        await p.locator('#density').fill('7.95');
+        assert.equal(await p.locator('#calc').evaluate(el=>el.checkValidity()),true);
+        await p.getByRole('tab',{name:'Ring / flat flange'}).click();
+        await p.locator('#f_n').fill('0');
+        assert.equal(await p.locator('#f_n').evaluate(el=>el.checkValidity()),true);
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+        assert.deepEqual(errors,[]);
+      }finally{await p.close();}
+    }
+  }
+}
+
 (async()=>{
   const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
   try{
@@ -39,6 +114,7 @@ const assert=require('node:assert/strict');
     await p.setViewportSize({width:375,height:812});
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     assert.deepEqual(errors,[]);
-    console.log('Browser smoke tests passed.');
+    await checkPieces(browser);
+    console.log('Browser smoke tests passed (including Pieces on all shapes, both builds and viewports).');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
