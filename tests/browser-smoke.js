@@ -24,7 +24,15 @@ async function checkPieces(browser){
           document.querySelector('#calc').addEventListener('submit',()=>window.calcSubmissions++);
         });
         const tabs=await p.getByRole('tab').allTextContents();
-        assert.equal(tabs.length,8);
+        assert.equal(tabs.length,10);
+        assert.deepEqual(await p.locator('#tabs .product-name').allTextContents(),['Pipes / tubes','Butt-weld fittings','Forged fittings','Flanges','Plates / sheets','Rods / bars']);
+        assert.equal(await p.getByRole('group',{name:'Forged fittings'}).getByRole('tab').count(),0);
+        assert.match(await p.getByRole('group',{name:'Flanges'}).innerText(),/WNRF, BLRF, SORF/);
+        assert.doesNotMatch(await p.locator('#tabs').innerText(),/tongue|groove/i);
+        await p.getByRole('tab',{name:'Square bar',exact:true}).click();
+        assert.equal(await p.locator('#mainValue').innerText(),'19.750 kg');
+        await p.getByRole('tab',{name:'Rectangular bar',exact:true}).click();
+        assert.equal(await p.locator('#mainValue').innerText(),'9.875 kg');
         for(const name of tabs){
           await p.getByRole('tab',{name,exact:true}).click();
           const pieces=p.locator('#f_pieces');
@@ -66,6 +74,12 @@ async function checkPieces(browser){
         }
         // Other numeric fields retain decimal support; bolt holes retain zero.
         await p.getByRole('tab',{name:'Plate / flat stock'}).click();
+        await p.locator('#f_w').fill('1234');
+        await p.locator('#f_l').fill('876');
+        await p.locator('#f_t').fill('4.5');
+        const customPlateMass=1234*876*4.5*7.9/1e6;
+        assert.equal(await p.locator('#mainValue').innerText(),formatted(customPlateMass)+' kg');
+        await p.locator('#reset').click();
         const grid=p.locator('#cutResult');
         assert.match(await grid.innerText(),/12 blanks/);
         await p.locator('#cutRotation').selectOption('allow');
