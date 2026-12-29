@@ -5,16 +5,36 @@ const defs={
  rhs:{name:'Square / rectangular tube',fields:[['w','Outside width (mm)',150],['h','Outside height (mm)',150],['t','Wall thickness (mm)',10],['length','Length per piece (m)',1],['pieces','Pieces',1]],note:'Ideal sharp-corner section; actual rounded corner mass may differ.'},
  flange:{name:'Ring / flat flange',fields:[['od','Outside diameter (mm)',200],['id','Bore diameter (mm)',100,0],['t','Thickness (mm)',20],['n','Bolt-hole count',8,0],['hole','Bolt-hole diameter (mm)',18,0],['pcd','Bolt-circle diameter (mm)',150,0],['pieces','Pieces',1]],note:'Flat ring or disc with simple through holes only; excludes hub, raised face, grooves and machining allowances.'},
  bar:{name:'Round bar',fields:[['od','Diameter (mm)',50],['length','Length per piece (m)',1],['pieces','Pieces',1]],note:'Solid round bar.'},
+ squareBar:{name:'Square bar',fields:[['w','Side (mm)',50],['length','Length per piece (m)',1],['pieces','Pieces',1]],note:'Solid square bar with ideal sharp corners.'},
+ rectBar:{name:'Rectangular bar',fields:[['w','Width (mm)',50],['h','Height (mm)',25],['length','Length per piece (m)',1],['pieces','Pieces',1]],note:'Solid rectangular bar with ideal sharp corners.'},
  hex:{name:'Hex bar',fields:[['af','Across flats (mm)',30],['length','Length per piece (m)',1],['pieces','Pieces',1]],note:'Regular solid hexagonal section using across-flats dimension.'},
  bend:{name:'Pipe bend',fields:[['od','Outside diameter (mm)',60.32],['t','Wall thickness (mm)',3.91],['radius','Centerline radius (mm)',76.2],['angle','Bend angle (degrees)',90],['pieces','Pieces',1]],note:'Ideal constant circular cross-section along a circular centerline, without tangents or forming variation.'},
  reducer:{name:'Conical reducer',fields:[['od','Large outside diameter (mm)',114.3],['small','Small outside diameter (mm)',60.3],['t','Radial wall (mm)',4],['height','Straight axial height (mm)',100],['pieces','Pieces',1]],note:'Ideal straight concentric frustum, constant radial (not normal) thickness; does not model formed fitting ends or transitions.'},
  plate:{name:'Plate / flat stock',fields:[['w','Width (mm)',1000],['l','Length (mm)',2000],['t','Thickness (mm)',5],['pieces','Pieces',1]],note:'Uniform solid rectangular plate.'}
 };
+const families=[
+ {name:'Pipes / tubes',shapes:['pipe','rhs']},
+ {name:'Butt-weld fittings',shapes:['bend','reducer'],planned:'Tees, caps, eccentric reducers'},
+ {name:'Forged fittings',shapes:[],planned:'Elbows, tees, reducers, couplings, unions, plugs and caps'},
+ {name:'Flanges',shapes:['flange'],planned:'WNRF, BLRF, SORF, socket-weld and lap-joint'},
+ {name:'Plates / sheets',shapes:['plate']},
+ {name:'Rods / bars',shapes:['bar','squareBar','rectBar','hex']}
+];
 let shape='pipe',last=null,bom=[];
 const fmt=(x,d=3)=>Number(x).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d});
 function render(){
  $('tabs').innerHTML='';
- Object.entries(defs).forEach(([key,def])=>{let b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(shape===key));b.textContent=def.name;b.onclick=()=>{shape=key;render();};$('tabs').appendChild(b);});
+ families.forEach(family=>{
+  const group=document.createElement('div');group.className='product-group';group.setAttribute('role','group');group.setAttribute('aria-label',family.name);
+  const title=document.createElement('div');title.className='product-name';title.textContent=family.name;group.append(title);
+  const buttons=document.createElement('div');buttons.className='product-options';
+  family.shapes.forEach(key=>{
+   const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(shape===key));b.textContent=defs[key].name;b.onclick=()=>{shape=key;render();};buttons.append(b);
+  });
+  if(family.shapes.length)group.append(buttons);
+  if(family.planned){const p=document.createElement('p');p.className='planned-types';p.textContent='Planned: '+family.planned;group.append(p);}
+  $('tabs').append(group);
+ });
  let html='';
  if(shape==='pipe')html='<label class="field">NB / NPS reference<select id="nb"><option value="">Custom OD and wall</option>'+M.pipeSizes.map(p=>'<option value="'+p.dn+'" '+(p.dn===50?'selected':'')+'>'+p.dn+' NB / '+p.nps+' in</option>').join('')+'</select></label><label class="field">Schedule<select id="schedule">'+['5S','10S','40S','80S'].map(s=>'<option '+(s==='40S'?'selected':'')+'>'+s+'</option>').join('')+'</select></label>';
  html+=defs[shape].fields.map(([k,label,val,min])=>'<label class="field">'+label+'<input id="f_'+k+'" type="number" min="'+(k==='pieces'?1:(min??0.000001))+'" step="'+(['pieces','n'].includes(k)?'1':'any')+'" value="'+val+'" required></label>').join('');
@@ -36,6 +56,8 @@ function calculate(){
   if(shape==='pipe'){result=M.pipe(val('od'),val('t'),d);rows.push(['Inside diameter',fmt(result.id,2)+' mm']);}
   else if(shape==='rhs'){result=M.rectangular(val('w'),val('h'),val('t'),d);}
   else if(shape==='bar'){result=M.bar(val('od'),d);}
+  else if(shape==='squareBar'){result=M.solidRectangular(val('w'),val('w'),d);}
+  else if(shape==='rectBar'){result=M.solidRectangular(val('w'),val('h'),d);}
   else if(shape==='hex'){result=M.hexBar(val('af'),d);}
   else if(shape==='bend'){result=M.bend(val('od'),val('t'),val('radius'),val('angle'),d);rows.push(['Arc centerline length',fmt(result.arcLength)+' m']);}
   else if(shape==='reducer'){result=M.reducer(val('od'),val('small'),val('t'),val('height'),d);}

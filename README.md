@@ -24,7 +24,8 @@ For a complete example with a material list and CSV export, see the [worked work
 - Circular pipes and tubes: custom dimensions or limited nominal stainless pipe size/schedule lookup.
 - Square/rectangular hollow sections: ideal sharp-corner model.
 - Flat flange rings and discs: simple circular through bolt holes with geometry checks.
-- Solid round and hex bars, plates, ideal pipe bends and straight concentric reducer shells.
+- Solid round, square, rectangular and hex bars; custom plates (width, length, thickness); ideal pipe bends and straight concentric reducer shells.
+- Product-family navigation: pipes/tubes, butt-weld fittings, forged fittings, flanges, plates/sheets and rods/bars. Planned subtypes are explicitly labelled and are not selectable calculators.
 - Mass-to-length, mm-to-inch and kg-to-lb conversion.
 - Session-only material/BOM list with CSV export and formula-injection protection for text cells.
 - Typical editable density inputs, piece quantity and optional price per kg.
