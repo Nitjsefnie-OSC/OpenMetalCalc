@@ -3,6 +3,12 @@ const near=(x,y,t=1e-9)=>a.ok(Math.abs(x-y)<t, x+' ≠ '+y);
 test('pipe results equal hollow-cylinder geometry',()=>{let r=m.pipe(60.32,3.91,7.9);near(r.area,Math.PI/4*(60.32**2-(60.32-2*3.91)**2));near(r.kgPerM,5.474078785172,0.01);near(r.id,52.5);});
 test('square tube 150 x 150 x 10, sharp corners, nominal 304 density',()=>near(m.rectangular(150,150,10,7.9).kgPerM,44.24));
 test('round bar',()=>near(m.bar(100,7.9).kgPerM,Math.PI*25*0.79));
+test('solid square and rectangular bars use full section area',()=>{
+  near(m.solidRectangular(50,50,7.9).kgPerM,19.75);
+  near(m.solidRectangular(50,25,7.9).kgPerM,9.875);
+  near(m.solidRectangular(12.5,8,7.9).area,100);
+  for(const x of [0,-1,'',Infinity]) a.throws(()=>m.solidRectangular(x,25,7.9),/Width/);
+});
 test('plate mass dimensions',()=>near(m.plate(1000,2000,5,7.9).kg,79));
 test('plate yield counts only the gaps between blanks',()=>{
   a.deepEqual(m.plateYield(320,210,100,100,10),
