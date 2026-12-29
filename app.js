@@ -69,9 +69,9 @@ function calculate(){
   let price=$('rate').value===''?null:total*M.num($('rate').value,'Rate',0,true);if(price!==null)rows.push(['Estimated total value',fmt(price,2)+' (input currency)']);
   $('mainValue').textContent=fmt(total)+' kg';$('mainLabel').textContent='Total theoretical weight';$('details').replaceChildren();
   rows.forEach(([k,v])=>{let el=document.createElement('div');el.className='detail';let a=document.createElement('span');a.textContent=k;let b=document.createElement('b');b.textContent=v;el.append(a,b);$('details').append(el);});
-  $('inverseWrap').hidden=perM===null;last={shape:defs[shape].name,total,rows,perM,pieces:quantity,density:Number(d),value:price,dimensions:defs[shape].fields.filter(([k])=>k!=='pieces').map(([k,label])=>label+': '+val(k)).join('; ')};inverse();
+  $('inverseWrap').hidden=perM===null;last={shape:defs[shape].name,total,rows,perM,pieces:quantity,density:Number(d),value:price,unitsKg,dimensions:defs[shape].fields.filter(([k])=>k!=='pieces').map(([k,label])=>label+': '+val(k)).join('; ')};inverse();updatePiecesFit();
   $('warning').textContent=defs[shape].note+' Theoretical estimate only; verify actual dimensions, density and tolerances before procurement or fabrication. Not for pressure design or certification.';
- }catch(e){$('error').hidden=false;$('error').textContent=e.message;$('mainValue').textContent='—';$('details').replaceChildren();$('inverseWrap').hidden=true;last=null;}
+ }catch(e){$('error').hidden=false;$('error').textContent=e.message;$('mainValue').textContent='—';$('details').replaceChildren();$('inverseWrap').hidden=true;last=null;updatePiecesFit();}
  updateCut();
 }
 function updateCut(){
@@ -92,6 +92,13 @@ function updateCut(){
 $('cut').addEventListener('input',updateCut);
 $('cut').addEventListener('submit',e=>{e.preventDefault();updateCut();});
 function inverse(){if(!last||last.perM===null)return;try{$('inverseValue').textContent=fmt(M.lengthFromMass($('inverseKg').value,last.perM))+' m';}catch(e){$('inverseValue').textContent='—';}}
+function updatePiecesFit(){
+  $('pieceCount').textContent='—';$('pieceRemainder').textContent='';
+  if(!last)return;
+  try{const result=M.piecesFromMass($('availableMass').value,last.unitsKg);$('pieceCount').textContent=result.count.toLocaleString('en-IN')+(result.count===1?' piece':' pieces');$('pieceRemainder').textContent=fmt(result.remainderKg)+' kg remaining';}
+  catch(e){$('pieceRemainder').textContent=e.message;}
+}
+$('availableMass').oninput=updatePiecesFit;
 $('material').innerHTML=M.materials.map((x,i)=>'<option value="'+i+'">'+x.name+'</option>').join('')+'<option value="custom">Custom density</option>';
 function materialChange(){const key=$('material').value;if(key==='custom'){$('source').textContent='Custom density; use verified material data.';}else{const m=M.materials[Number(key)];$('density').value=m.density;$('source').textContent=m.source;}calculate();}
 $('material').onchange=materialChange;$('density').addEventListener('input',()=>{$('material').value='custom';$('source').textContent='Custom density; use verified material data.';});

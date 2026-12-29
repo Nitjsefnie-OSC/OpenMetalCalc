@@ -76,9 +76,10 @@
 .bom th:nth-child(6) { width: 12%; }
 }
 
+.demo-promo{margin-top:24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:24px}.demo-promo video{display:block;width:100%;max-width:100%;aspect-ratio:16/9;border-radius:10px;background:#0c171d}.demo-promo a,.demo-jump{color:var(--accent);text-underline-offset:3px}.demo-promo .actions{flex-wrap:wrap}.demo-promo .btn{text-decoration:none}.demo-promo .btn:not(.secondary){color:#10251e}.demo-jump{display:inline-block;margin-left:8px;font-weight:600}.pieces-fit{margin-top:20px}@media(max-width:760px){.demo-promo{grid-template-columns:1fr;gap:16px}.demo-jump{margin-left:0;display:block;margin-top:8px}}@media print{.demo-promo,.demo-jump{display:none!important}}
 </style></head>
 <body><header><div><h1>OpenMetalCalc</h1><p>Open-source industrial material calculator</p></div><span class="pill">Offline · v0.2</span></header>
-<main><h2>Calculate material weight</h2><p class="sub">Choose a shape, enter dimensions and calculate a theoretical mass using material density.</p><div class="layout"><section class="panel">
+<main><h2>Calculate material weight</h2><p class="sub">Choose a shape, enter dimensions and calculate a theoretical mass using material density. <a class="demo-jump" href="#developer-demo">Watch the demo &amp; contribute</a></p><div class="layout"><section class="panel">
 <div class="tabs" id="tabs" role="tablist" aria-label="Shape"></div>
 <form id="calc"><div class="fields" id="inputs"></div><div class="divider"></div><div class="fields">
 <label class="field">Material<select id="material"></select></label>
@@ -97,10 +98,11 @@
 </form>
 </section><section class="panel" aria-live="polite"><h2>Results</h2><div class="metric"><span id="mainLabel">Theoretical weight</span><strong id="mainValue">—</strong></div><div class="details" id="details"></div>
 <div id="inverseWrap"><div class="divider"></div><h3>Mass → length</h3><label class="field">Available weight (kg)<input type="number" id="inverseKg" value="100" min="0" step="any"></label><div class="metric"><span>Equivalent length</span><strong id="inverseValue">—</strong></div></div>
-<div class="actions"><button class="btn" id="addBOM" type="button">Add to list</button><button class="btn secondary" id="copy" type="button">Copy result</button><span id="copyStatus" class="hint" role="status"></span></div><p class="note" id="warning">Theoretical estimates only. Actual mass varies by tolerances, exact density and geometry. Do not use for pressure design or certification.</p></section></div>
+<div class="actions"><button class="btn" id="addBOM" type="button">Add to list</button><button class="btn secondary" id="copy" type="button">Copy result</button><span id="copyStatus" class="hint" role="status"></span></div><section class="pieces-fit" id="piecesFit"><div class="divider"></div><h3>Mass → whole pieces</h3><label class="field">Available weight (kg)<input type="number" id="availableMass" min="0" step="any" value="100"></label><div class="metric" role="status"><span>Estimated whole pieces and remainder</span><strong id="pieceCount">—</strong><small id="pieceRemainder"></small></div><p class="hint">Uses the current theoretical weight per piece; excludes process losses.</p></section><p class="note" id="warning">Theoretical estimates only. Actual mass varies by tolerances, exact density and geometry. Do not use for pressure design or certification.</p></section></div>
 <section class="panel bom"><h2>Material list</h2><p class="sub">Build a bill of materials during this session, then export it as CSV.</p>
 <div id="bomEmpty" class="hint">No lines added yet.</div><div class="table-scroll"><table><thead><tr><th>Shape</th><th>Dimensions</th><th>Density</th><th>Pieces</th><th>Mass (kg)</th><th>Value</th><th></th></tr></thead><tbody id="bomRows"></tbody></table></div>
 <div class="bom-summary"><strong id="bomTotal">0 kg</strong><span id="bomCount"></span><span class="hint" id="bomValue"></span></div><div class="actions"><button class="btn" id="export" type="button">Export CSV</button><button class="btn secondary" id="clearBOM" type="button">Clear list</button><span id="bomStatus" class="hint" role="status"></span></div></section><details class="panel reference"><summary>Unit converter and reference notes</summary><div class="fields" style="margin-top:15px"><label class="field">Millimetres<input id="mm" type="number" min="0" step="any" value="25.4"></label><label class="field">Inches<input id="inches" type="number" min="0" step="any" value="1"></label><label class="field">Kilograms<input id="kg" type="number" min="0" step="any" value="1"></label><label class="field">Pounds<input id="lb" type="number" min="0" step="any" value="2.20462262"></label></div><p class="hint">25.4 mm = 1 inch exactly. NB/DN and NPS are nominal pipe designations, not a direct physical inch conversion.</p><p class="hint">Nominal stainless-steel pipe dimensions are provided for reference only. Verify the applicable standard, edition and material specification before procurement.</p></details>
+<section id="developer-demo" class="panel demo-promo" aria-labelledby="demo-title"><video controls preload="none" playsinline width="960" height="540" poster="media/developer-demo.jpg" aria-label="OpenMetalCalc developer walkthrough"><source src="media/developer-demo.mp4" type="video/mp4">Your browser does not support embedded video.</video><div><h2 id="demo-title">Build OpenMetalCalc with us</h2><p class="sub">See the calculator in action and explore the upcoming features. Open source and MIT licensed.</p><div class="actions"><a class="btn" href="https://github.com/jayeshpatl/OpenMetalCalc/issues">Find an open issue</a><a class="btn secondary" href="https://github.com/jayeshpatl/OpenMetalCalc">View source</a></div><p class="hint">57-second demo · <a href="https://jayeshpatl.github.io/OpenMetalCalc/media/developer-demo.mp4">Open video online</a></p></div></section>
 </main><footer>OpenMetalCalc · Independent community project · Theoretical mass only · MIT-licensed source</footer>
 <script>(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.OpenMetal=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
@@ -178,6 +180,15 @@
   }
   function mass(length,kgPerM,pieces=1){return num(length,'Length')*num(kgPerM,'Weight per meter')*integer(pieces,'Pieces');}
   function lengthFromMass(kg,kgPerM){return num(kg,'Mass',0,true)/num(kgPerM,'Weight per meter');}
+  function piecesFromMass(kg,kgPerPiece){
+    kg=num(kg,'Available weight',0,true);kgPerPiece=num(kgPerPiece,'Weight per piece');
+    const ratio=kg/kgPerPiece;
+    if(!Number.isFinite(ratio)||ratio>Number.MAX_SAFE_INTEGER)throw new Error('Piece count is outside the supported range.');
+    const nearest=Math.round(ratio);
+    const tolerance=Math.min(1e-8,2*Number.EPSILON*Math.max(1,ratio));
+    const count=Math.abs(ratio-nearest)<=tolerance?nearest:Math.floor(ratio);
+    return {count,remainderKg:Math.max(0,kg-count*kgPerPiece)};
+  }
   function pipeLookup(dn,schedule){const p=pipeSizes.find(x=>x.dn===Number(dn));if(!p||!Object.hasOwn(p.walls,schedule))throw new Error('This pipe size or schedule is not available in the reference.');return {od:p.od,t:p.walls[schedule],dn:p.dn,nps:p.nps};}
   function mmToIn(mm){return num(mm,'Millimetres',0,true)/25.4;}
   function inToMm(inches){return num(inches,'Inches',0,true)*25.4;}
@@ -186,7 +197,7 @@
   function bomTotals(rows){if(!Array.isArray(rows))throw new Error('BOM must be an array.');return rows.reduce((acc,r)=>({count:acc.count+1,pieces:acc.pieces+integer(r.pieces,'Pieces'),kg:acc.kg+num(r.kg,'Line mass'),value:acc.value+(r.value===null||r.value===undefined?0:num(r.value,'Line value',0,true)),priced:acc.priced+(r.value===null||r.value===undefined?0:1)}),{count:0,pieces:0,kg:0,value:0,priced:0});}
   function csvCell(value){const s=String(value??'');const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';}
   function bomCSV(rows){bomTotals(rows);const header=['shape','dimensions','density_g_cm3','pieces','theoretical_mass_kg','estimated_value'];return [header.map(csvCell).join(','),...rows.map(r=>[r.shape,r.dimensions,r.density,r.pieces,Number(r.kg).toFixed(6),r.value===null||r.value===undefined?'':Number(r.value).toFixed(2)].map(csvCell).join(','))].join('\r\n')+'\r\n';}
-  return {materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,plateYield,flange,mass,lengthFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomCSV,integer,num};
+  return {materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomCSV,integer,num};
 });
 </script><script>'use strict';
 const M=OpenMetal, $=id=>document.getElementById(id);
@@ -259,9 +270,9 @@ function calculate(){
   let price=$('rate').value===''?null:total*M.num($('rate').value,'Rate',0,true);if(price!==null)rows.push(['Estimated total value',fmt(price,2)+' (input currency)']);
   $('mainValue').textContent=fmt(total)+' kg';$('mainLabel').textContent='Total theoretical weight';$('details').replaceChildren();
   rows.forEach(([k,v])=>{let el=document.createElement('div');el.className='detail';let a=document.createElement('span');a.textContent=k;let b=document.createElement('b');b.textContent=v;el.append(a,b);$('details').append(el);});
-  $('inverseWrap').hidden=perM===null;last={shape:defs[shape].name,total,rows,perM,pieces:quantity,density:Number(d),value:price,dimensions:defs[shape].fields.filter(([k])=>k!=='pieces').map(([k,label])=>label+': '+val(k)).join('; ')};inverse();
+  $('inverseWrap').hidden=perM===null;last={shape:defs[shape].name,total,rows,perM,pieces:quantity,density:Number(d),value:price,unitsKg,dimensions:defs[shape].fields.filter(([k])=>k!=='pieces').map(([k,label])=>label+': '+val(k)).join('; ')};inverse();updatePiecesFit();
   $('warning').textContent=defs[shape].note+' Theoretical estimate only; verify actual dimensions, density and tolerances before procurement or fabrication. Not for pressure design or certification.';
- }catch(e){$('error').hidden=false;$('error').textContent=e.message;$('mainValue').textContent='—';$('details').replaceChildren();$('inverseWrap').hidden=true;last=null;}
+ }catch(e){$('error').hidden=false;$('error').textContent=e.message;$('mainValue').textContent='—';$('details').replaceChildren();$('inverseWrap').hidden=true;last=null;updatePiecesFit();}
  updateCut();
 }
 function updateCut(){
@@ -282,6 +293,13 @@ function updateCut(){
 $('cut').addEventListener('input',updateCut);
 $('cut').addEventListener('submit',e=>{e.preventDefault();updateCut();});
 function inverse(){if(!last||last.perM===null)return;try{$('inverseValue').textContent=fmt(M.lengthFromMass($('inverseKg').value,last.perM))+' m';}catch(e){$('inverseValue').textContent='—';}}
+function updatePiecesFit(){
+  $('pieceCount').textContent='—';$('pieceRemainder').textContent='';
+  if(!last)return;
+  try{const result=M.piecesFromMass($('availableMass').value,last.unitsKg);$('pieceCount').textContent=result.count.toLocaleString('en-IN')+(result.count===1?' piece':' pieces');$('pieceRemainder').textContent=fmt(result.remainderKg)+' kg remaining';}
+  catch(e){$('pieceRemainder').textContent=e.message;}
+}
+$('availableMass').oninput=updatePiecesFit;
 $('material').innerHTML=M.materials.map((x,i)=>'<option value="'+i+'">'+x.name+'</option>').join('')+'<option value="custom">Custom density</option>';
 function materialChange(){const key=$('material').value;if(key==='custom'){$('source').textContent='Custom density; use verified material data.';}else{const m=M.materials[Number(key)];$('density').value=m.density;$('source').textContent=m.source;}calculate();}
 $('material').onchange=materialChange;$('density').addEventListener('input',()=>{$('material').value='custom';$('source').textContent='Custom density; use verified material data.';});

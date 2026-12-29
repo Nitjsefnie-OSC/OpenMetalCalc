@@ -2,6 +2,10 @@
 
 An independent, offline metal-mass calculator for engineering students, fabricators and estimators. No accounts, telemetry, network requests or proprietary business datasets are required.
 
+## Developer demo
+
+[Watch the 57-second walkthrough](https://jayeshpatl.github.io/OpenMetalCalc/#developer-demo) and explore [open contribution opportunities](https://github.com/jayeshpatl/OpenMetalCalc/issues). The walkthrough is optional and may require internet access when using the standalone offline file.
+
 ## Quick start
 
 Open `index.html` in a browser (keep core.js and app.js next to it), or generate the portable single-file application:
@@ -26,7 +30,7 @@ For a complete example with a material list and CSV export, see the [worked work
 - Flat flange rings and discs: simple circular through bolt holes with geometry checks.
 - Solid round, square, rectangular and hex bars; custom plates (width, length, thickness); ideal pipe bends and straight concentric reducer shells.
 - Product-family navigation: pipes/tubes, butt-weld fittings, forged fittings, flanges, plates/sheets and rods/bars. Planned subtypes are explicitly labelled and are not selectable calculators.
-- Mass-to-length, mm-to-inch and kg-to-lb conversion.
+- Mass-to-length, available mass to whole pieces and remainder, mm-to-inch and kg-to-lb conversion.
 - Session-only material/BOM list with CSV export and formula-injection protection for text cells.
 - Typical editable density inputs, piece quantity and optional price per kg.
 

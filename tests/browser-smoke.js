@@ -145,6 +145,15 @@ async function checkPieces(browser){
     await p.setViewportSize({width:375,height:812});
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     assert.deepEqual(errors,[]);
+    await p.getByRole('tab',{name:'Plate / flat stock',exact:true}).click();
+    await p.locator('#f_w').fill('1250');await p.locator('#f_l').fill('2500');await p.locator('#f_t').fill('6');await p.locator('#material').selectOption('1');
+    await p.locator('#availableMass').fill('320');
+    assert.equal(await p.locator('#pieceCount').innerText(),'2 pieces');
+    assert.equal(await p.locator('#pieceRemainder').innerText(),'20.000 kg remaining');
+    await p.locator('#f_pieces').fill('4');assert.equal(await p.locator('#pieceCount').innerText(),'2 pieces');
+    await p.locator('#density').fill('0');assert.equal(await p.locator('#pieceCount').innerText(),'—');
+    assert.equal(await p.locator('#developer-demo video source').getAttribute('src'),'media/developer-demo.mp4');
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await checkPieces(browser);
     console.log('Browser smoke tests passed (including Pieces on all shapes, both builds and viewports).');
   }finally{await browser.close();}
