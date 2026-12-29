@@ -66,10 +66,27 @@ async function checkPieces(browser){
         }
         // Other numeric fields retain decimal support; bolt holes retain zero.
         await p.getByRole('tab',{name:'Plate / flat stock'}).click();
+        const grid=p.locator('#cutResult');
+        assert.match(await grid.innerText(),/12 blanks/);
+        await p.locator('#cutRotation').selectOption('allow');
+        assert.match(await grid.innerText(),/15 blanks.*90°/);
+        assert.match(await grid.innerText(),/7\.900 kg/);
+        await p.locator('#cutGap').fill('-1');
+        assert.doesNotMatch(await grid.innerText(),/blanks/);
+        assert.match(await grid.innerText(),/non-negative/);
+        assert.equal(await p.locator('#mainValue').innerText(),'79.000 kg');
+        assert.equal(await p.locator('#calc').evaluate(el=>el.checkValidity()),true);
+        await p.locator('#cutGap').fill('0');
+        await p.locator('#f_w').fill('200');
+        assert.match(await grid.innerText(),/0 blanks/);
+        await p.locator('#reset').click();
+        assert.match(await grid.innerText(),/12 blanks/);
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
         await p.locator('#f_w').fill('10.5');
         await p.locator('#density').fill('7.95');
         assert.equal(await p.locator('#calc').evaluate(el=>el.checkValidity()),true);
         await p.getByRole('tab',{name:'Ring / flat flange'}).click();
+        assert.equal(await grid.isVisible(),false);
         await p.locator('#f_n').fill('0');
         assert.equal(await p.locator('#f_n').evaluate(el=>el.checkValidity()),true);
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

@@ -20,6 +20,8 @@ function render(){
  html+=defs[shape].fields.map(([k,label,val,min])=>'<label class="field">'+label+'<input id="f_'+k+'" type="number" min="'+(k==='pieces'?1:(min??0.000001))+'" step="'+(['pieces','n'].includes(k)?'1':'any')+'" value="'+val+'" required></label>').join('');
  html+='<label class="field full">Optional price per kg (any currency)<input id="rate" type="number" min="0" step="any" placeholder="Leave blank for weight only"></label>';
  $('inputs').innerHTML=html;
+ $('cut').hidden=shape!=='plate';
+ $('cut').reset();
  if(shape==='pipe'){
   const apply=()=>{if(!$('nb').value){$('schedule').disabled=true;return;}$('schedule').disabled=false;const p=M.pipeLookup($('nb').value,$('schedule').value);$('f_od').value=p.od;$('f_t').value=p.t;};
   $('nb').onchange=()=>{apply();calculate();};$('schedule').onchange=()=>{apply();calculate();};['f_od','f_t'].forEach(k=>$(k).addEventListener('input',()=>{$('nb').value='';$('schedule').disabled=true;}));apply();
@@ -48,7 +50,25 @@ function calculate(){
   $('inverseWrap').hidden=perM===null;last={shape:defs[shape].name,total,rows,perM,pieces:quantity,density:Number(d),value:price,dimensions:defs[shape].fields.filter(([k])=>k!=='pieces').map(([k,label])=>label+': '+val(k)).join('; ')};inverse();
   $('warning').textContent=defs[shape].note+' Theoretical estimate only; verify actual dimensions, density and tolerances before procurement or fabrication. Not for pressure design or certification.';
  }catch(e){$('error').hidden=false;$('error').textContent=e.message;$('mainValue').textContent='—';$('details').replaceChildren();$('inverseWrap').hidden=true;last=null;}
+ updateCut();
 }
+function updateCut(){
+  if(shape!=='plate')return;
+  const out=$('cutResult');
+  try{
+    const r=M.plateYield(val('w'),val('l'),$('cutW').value,$('cutL').value,
+      $('cutGap').value,$('cutRotation').value==='allow');
+    const layout=r.columns+' × '+r.rows+(r.rotated?', rotated 90°':'');
+    let rest=fmt(r.leftoverMm2,2)+' mm²';
+    if(last){
+      const plateKg=last.total/last.pieces;
+      rest+=' ('+fmt(plateKg*r.leftoverMm2/(val('w')*val('l')))+' kg)';
+    }
+    out.textContent=r.count+(r.count===1?' blank':' blanks')+' ('+layout+'). Leftover '+rest+'.';
+  }catch(e){out.textContent=e.message;}
+}
+$('cut').addEventListener('input',updateCut);
+$('cut').addEventListener('submit',e=>{e.preventDefault();updateCut();});
 function inverse(){if(!last||last.perM===null)return;try{$('inverseValue').textContent=fmt(M.lengthFromMass($('inverseKg').value,last.perM))+' m';}catch(e){$('inverseValue').textContent='—';}}
 $('material').innerHTML=M.materials.map((x,i)=>'<option value="'+i+'">'+x.name+'</option>').join('')+'<option value="custom">Custom density</option>';
 function materialChange(){const key=$('material').value;if(key==='custom'){$('source').textContent='Custom density; use verified material data.';}else{const m=M.materials[Number(key)];$('density').value=m.density;$('source').textContent=m.source;}calculate();}

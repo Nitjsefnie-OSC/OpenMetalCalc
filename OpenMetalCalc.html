@@ -84,6 +84,17 @@
 <label class="field">Material<select id="material"></select></label>
 <label class="field">Density (g/cm³)<input id="density" type="number" step="any" min="0.001" value="7.90" required></label>
 </div><p class="hint" id="source"></p><div class="actions"><button class="btn" type="submit">Calculate</button><button class="btn secondary" type="button" id="reset">Reset shape</button></div><div id="error" class="error" hidden role="alert"></div></form>
+<form id="cut" hidden>
+  <div class="divider"></div><h3>Blank yield per plate</h3>
+  <div class="fields">
+    <label class="field">Blank width (mm)<input id="cutW" type="number" min="0.000001" step="any" value="400" required></label>
+    <label class="field">Blank length (mm)<input id="cutL" type="number" min="0.000001" step="any" value="300" required></label>
+    <label class="field">Spacing / kerf (mm)<input id="cutGap" type="number" min="0" step="any" value="0" required></label>
+    <label class="field">Orientation<select id="cutRotation"><option value="fixed">As entered</option><option value="allow">Allow 90° rotation</option></select></label>
+  </div>
+  <div class="metric" id="cutResult" role="status"></div>
+  <p class="hint">One rectangular grid per plate. Gaps apply only between blanks. Leftover includes kerf. No edge trim, mixed orientations or irregular nesting.</p>
+</form>
 </section><section class="panel" aria-live="polite"><h2>Results</h2><div class="metric"><span id="mainLabel">Theoretical weight</span><strong id="mainValue">—</strong></div><div class="details" id="details"></div>
 <div id="inverseWrap"><div class="divider"></div><h3>Mass → length</h3><label class="field">Available weight (kg)<input type="number" id="inverseKg" value="100" min="0" step="any"></label><div class="metric"><span>Equivalent length</span><strong id="inverseValue">—</strong></div></div>
 <div class="actions"><button class="btn" id="addBOM" type="button">Add to list</button><button class="btn secondary" id="copy" type="button">Copy result</button><span id="copyStatus" class="hint" role="status"></span></div><p class="note" id="warning">Theoretical estimates only. Actual mass varies by tolerances, exact density and geometry. Do not use for pressure design or certification.</p></section></div>
@@ -134,6 +145,31 @@
   function bend(od,t,r,angle,density){const p=pipe(od,t,density);r=num(r,'Centerline radius');angle=num(angle,'Angle');if(r<=Number(od)/2)throw new Error('Centerline radius must exceed half the outside diameter.');if(angle>360)throw new Error('Angle cannot exceed 360 degrees.');const arcLength=angle*Math.PI/180*r/1000;return {kg:p.kgPerM*arcLength,arcLength,area:p.area};}
   function reducer(large,small,t,height,density){large=num(large,'Large outside diameter');small=num(small,'Small outside diameter');t=num(t,'Radial wall');height=num(height,'Axial height');density=num(density,'Density');if(small>large)throw new Error('Small end cannot exceed large end.');if(2*t>=small)throw new Error('Radial wall must be less than half the small end diameter.');const frustum=(a,b)=>Math.PI*height*(a*a+a*b+b*b)/12;return {kg:(frustum(large,small)-frustum(large-2*t,small-2*t))*density/1e6};}
   function plate(w,l,t,density){w=num(w,'Width');l=num(l,'Length');t=num(t,'Thickness');density=num(density,'Density');return {kg:w*l*t*density/1e6};}
+  function plateYield(w,l,blankW,blankL,gap=0,allowRotation=false){
+    w=num(w,'Stock width');l=num(l,'Stock length');
+    blankW=num(blankW,'Blank width');blankL=num(blankL,'Blank length');
+    gap=num(gap,'Spacing / kerf',0,true);
+    function fit(side,blank){
+      if(blank>side)return 0;
+      // n blanks need n - 1 gaps. Allow for roundoff at an exact decimal fit.
+      const slots=(side+gap)/(blank+gap);
+      const nearest=Math.round(slots);
+      return Math.abs(slots-nearest)<=2*Number.EPSILON*slots ? nearest : Math.floor(slots);
+    }
+    function grid(width,length,rotated){
+      const columns=fit(w,width),rows=fit(l,length);
+      return {columns,rows,count:columns*rows,rotated};
+    }
+    let best=grid(blankW,blankL,false);
+    if(allowRotation){
+      const rotated=grid(blankL,blankW,true);
+      if(rotated.count>best.count)best=rotated;
+    }
+    const leftoverMm2=Math.max(0,w*l-best.count*blankW*blankL);
+    if(!Number.isSafeInteger(best.count)||!Number.isFinite(leftoverMm2))
+      throw new Error('Plate dimensions are outside the supported range.');
+    return {...best,leftoverMm2};
+  }
   function flange(od,id,t,density,n=0,hole=0,pcd=0){od=num(od,'Outside diameter');id=num(id,'Inside diameter',0,true);t=num(t,'Thickness');density=num(density,'Density');n=integer(n,'Hole count',true);if(id>=od)throw new Error('Inside diameter must be smaller than outside diameter.');let grossArea=Math.PI*(od*od-id*id)/4,removed=0;
     if(n){hole=num(hole,'Bolt-hole diameter');pcd=num(pcd,'Bolt circle diameter');if((id>0&&pcd-hole<id)||pcd+hole>od||pcd<hole)throw new Error('Bolt holes must fit entirely inside the ring.');if(n>1&&pcd*Math.sin(Math.PI/n)<hole)throw new Error('Bolt holes overlap.');removed=n*Math.PI*hole*hole/4;}
     if(removed>=grossArea)throw new Error('Hole area must be smaller than ring area.');
@@ -149,7 +185,7 @@
   function bomTotals(rows){if(!Array.isArray(rows))throw new Error('BOM must be an array.');return rows.reduce((acc,r)=>({count:acc.count+1,pieces:acc.pieces+integer(r.pieces,'Pieces'),kg:acc.kg+num(r.kg,'Line mass'),value:acc.value+(r.value===null||r.value===undefined?0:num(r.value,'Line value',0,true)),priced:acc.priced+(r.value===null||r.value===undefined?0:1)}),{count:0,pieces:0,kg:0,value:0,priced:0});}
   function csvCell(value){const s=String(value??'');const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';}
   function bomCSV(rows){bomTotals(rows);const header=['shape','dimensions','density_g_cm3','pieces','theoretical_mass_kg','estimated_value'];return [header.map(csvCell).join(','),...rows.map(r=>[r.shape,r.dimensions,r.density,r.pieces,Number(r.kg).toFixed(6),r.value===null||r.value===undefined?'':Number(r.value).toFixed(2)].map(csvCell).join(','))].join('\r\n')+'\r\n';}
-  return {materials,pipeSizes,pipe,rectangular,bar,hexBar,bend,reducer,plate,flange,mass,lengthFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomCSV,integer,num};
+  return {materials,pipeSizes,pipe,rectangular,bar,hexBar,bend,reducer,plate,plateYield,flange,mass,lengthFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomCSV,integer,num};
 });
 </script><script>'use strict';
 const M=OpenMetal, $=id=>document.getElementById(id);
@@ -173,6 +209,8 @@ function render(){
  html+=defs[shape].fields.map(([k,label,val,min])=>'<label class="field">'+label+'<input id="f_'+k+'" type="number" min="'+(k==='pieces'?1:(min??0.000001))+'" step="'+(['pieces','n'].includes(k)?'1':'any')+'" value="'+val+'" required></label>').join('');
  html+='<label class="field full">Optional price per kg (any currency)<input id="rate" type="number" min="0" step="any" placeholder="Leave blank for weight only"></label>';
  $('inputs').innerHTML=html;
+ $('cut').hidden=shape!=='plate';
+ $('cut').reset();
  if(shape==='pipe'){
   const apply=()=>{if(!$('nb').value){$('schedule').disabled=true;return;}$('schedule').disabled=false;const p=M.pipeLookup($('nb').value,$('schedule').value);$('f_od').value=p.od;$('f_t').value=p.t;};
   $('nb').onchange=()=>{apply();calculate();};$('schedule').onchange=()=>{apply();calculate();};['f_od','f_t'].forEach(k=>$(k).addEventListener('input',()=>{$('nb').value='';$('schedule').disabled=true;}));apply();
@@ -201,7 +239,25 @@ function calculate(){
   $('inverseWrap').hidden=perM===null;last={shape:defs[shape].name,total,rows,perM,pieces:quantity,density:Number(d),value:price,dimensions:defs[shape].fields.filter(([k])=>k!=='pieces').map(([k,label])=>label+': '+val(k)).join('; ')};inverse();
   $('warning').textContent=defs[shape].note+' Theoretical estimate only; verify actual dimensions, density and tolerances before procurement or fabrication. Not for pressure design or certification.';
  }catch(e){$('error').hidden=false;$('error').textContent=e.message;$('mainValue').textContent='—';$('details').replaceChildren();$('inverseWrap').hidden=true;last=null;}
+ updateCut();
 }
+function updateCut(){
+  if(shape!=='plate')return;
+  const out=$('cutResult');
+  try{
+    const r=M.plateYield(val('w'),val('l'),$('cutW').value,$('cutL').value,
+      $('cutGap').value,$('cutRotation').value==='allow');
+    const layout=r.columns+' × '+r.rows+(r.rotated?', rotated 90°':'');
+    let rest=fmt(r.leftoverMm2,2)+' mm²';
+    if(last){
+      const plateKg=last.total/last.pieces;
+      rest+=' ('+fmt(plateKg*r.leftoverMm2/(val('w')*val('l')))+' kg)';
+    }
+    out.textContent=r.count+(r.count===1?' blank':' blanks')+' ('+layout+'). Leftover '+rest+'.';
+  }catch(e){out.textContent=e.message;}
+}
+$('cut').addEventListener('input',updateCut);
+$('cut').addEventListener('submit',e=>{e.preventDefault();updateCut();});
 function inverse(){if(!last||last.perM===null)return;try{$('inverseValue').textContent=fmt(M.lengthFromMass($('inverseKg').value,last.perM))+' m';}catch(e){$('inverseValue').textContent='—';}}
 $('material').innerHTML=M.materials.map((x,i)=>'<option value="'+i+'">'+x.name+'</option>').join('')+'<option value="custom">Custom density</option>';
 function materialChange(){const key=$('material').value;if(key==='custom'){$('source').textContent='Custom density; use verified material data.';}else{const m=M.materials[Number(key)];$('density').value=m.density;$('source').textContent=m.source;}calculate();}

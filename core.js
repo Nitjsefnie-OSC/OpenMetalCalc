@@ -41,6 +41,31 @@
   function bend(od,t,r,angle,density){const p=pipe(od,t,density);r=num(r,'Centerline radius');angle=num(angle,'Angle');if(r<=Number(od)/2)throw new Error('Centerline radius must exceed half the outside diameter.');if(angle>360)throw new Error('Angle cannot exceed 360 degrees.');const arcLength=angle*Math.PI/180*r/1000;return {kg:p.kgPerM*arcLength,arcLength,area:p.area};}
   function reducer(large,small,t,height,density){large=num(large,'Large outside diameter');small=num(small,'Small outside diameter');t=num(t,'Radial wall');height=num(height,'Axial height');density=num(density,'Density');if(small>large)throw new Error('Small end cannot exceed large end.');if(2*t>=small)throw new Error('Radial wall must be less than half the small end diameter.');const frustum=(a,b)=>Math.PI*height*(a*a+a*b+b*b)/12;return {kg:(frustum(large,small)-frustum(large-2*t,small-2*t))*density/1e6};}
   function plate(w,l,t,density){w=num(w,'Width');l=num(l,'Length');t=num(t,'Thickness');density=num(density,'Density');return {kg:w*l*t*density/1e6};}
+  function plateYield(w,l,blankW,blankL,gap=0,allowRotation=false){
+    w=num(w,'Stock width');l=num(l,'Stock length');
+    blankW=num(blankW,'Blank width');blankL=num(blankL,'Blank length');
+    gap=num(gap,'Spacing / kerf',0,true);
+    function fit(side,blank){
+      if(blank>side)return 0;
+      // n blanks need n - 1 gaps. Allow for roundoff at an exact decimal fit.
+      const slots=(side+gap)/(blank+gap);
+      const nearest=Math.round(slots);
+      return Math.abs(slots-nearest)<=2*Number.EPSILON*slots ? nearest : Math.floor(slots);
+    }
+    function grid(width,length,rotated){
+      const columns=fit(w,width),rows=fit(l,length);
+      return {columns,rows,count:columns*rows,rotated};
+    }
+    let best=grid(blankW,blankL,false);
+    if(allowRotation){
+      const rotated=grid(blankL,blankW,true);
+      if(rotated.count>best.count)best=rotated;
+    }
+    const leftoverMm2=Math.max(0,w*l-best.count*blankW*blankL);
+    if(!Number.isSafeInteger(best.count)||!Number.isFinite(leftoverMm2))
+      throw new Error('Plate dimensions are outside the supported range.');
+    return {...best,leftoverMm2};
+  }
   function flange(od,id,t,density,n=0,hole=0,pcd=0){od=num(od,'Outside diameter');id=num(id,'Inside diameter',0,true);t=num(t,'Thickness');density=num(density,'Density');n=integer(n,'Hole count',true);if(id>=od)throw new Error('Inside diameter must be smaller than outside diameter.');let grossArea=Math.PI*(od*od-id*id)/4,removed=0;
     if(n){hole=num(hole,'Bolt-hole diameter');pcd=num(pcd,'Bolt circle diameter');if((id>0&&pcd-hole<id)||pcd+hole>od||pcd<hole)throw new Error('Bolt holes must fit entirely inside the ring.');if(n>1&&pcd*Math.sin(Math.PI/n)<hole)throw new Error('Bolt holes overlap.');removed=n*Math.PI*hole*hole/4;}
     if(removed>=grossArea)throw new Error('Hole area must be smaller than ring area.');
@@ -56,5 +81,5 @@
   function bomTotals(rows){if(!Array.isArray(rows))throw new Error('BOM must be an array.');return rows.reduce((acc,r)=>({count:acc.count+1,pieces:acc.pieces+integer(r.pieces,'Pieces'),kg:acc.kg+num(r.kg,'Line mass'),value:acc.value+(r.value===null||r.value===undefined?0:num(r.value,'Line value',0,true)),priced:acc.priced+(r.value===null||r.value===undefined?0:1)}),{count:0,pieces:0,kg:0,value:0,priced:0});}
   function csvCell(value){const s=String(value??'');const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';}
   function bomCSV(rows){bomTotals(rows);const header=['shape','dimensions','density_g_cm3','pieces','theoretical_mass_kg','estimated_value'];return [header.map(csvCell).join(','),...rows.map(r=>[r.shape,r.dimensions,r.density,r.pieces,Number(r.kg).toFixed(6),r.value===null||r.value===undefined?'':Number(r.value).toFixed(2)].map(csvCell).join(','))].join('\r\n')+'\r\n';}
-  return {materials,pipeSizes,pipe,rectangular,bar,hexBar,bend,reducer,plate,flange,mass,lengthFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomCSV,integer,num};
+  return {materials,pipeSizes,pipe,rectangular,bar,hexBar,bend,reducer,plate,plateYield,flange,mass,lengthFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomCSV,integer,num};
 });
