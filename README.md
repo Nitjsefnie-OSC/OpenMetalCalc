@@ -17,6 +17,8 @@ const m = require('./core.js');
 console.log(m.pipe(60.32, 3.91, 7.9).kgPerM);
 ```
 
+For a complete example with a material list and CSV export, see the [worked workshop estimate](docs/workshop-estimate.md).
+
 ## Included
 
 - Circular pipes and tubes: custom dimensions or limited nominal stainless pipe size/schedule lookup.
