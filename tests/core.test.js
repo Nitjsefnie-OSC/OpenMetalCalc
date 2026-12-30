@@ -10,6 +10,38 @@ test('solid square and rectangular bars use full section area',()=>{
   for(const x of [0,-1,'',Infinity]) a.throws(()=>m.solidRectangular(x,25,7.9),/Width/);
 });
 test('plate mass dimensions',()=>near(m.plate(1000,2000,5,7.9).kg,79));
+test('perforated sheet reports gross, removed and net kg per sheet and percent of face',()=>{
+  // 10 cm x 5 cm x 0.2 cm at 8 g/cm³ is 80 g. Four holes remove 0.2π cm³.
+  const r=m.perforatedPlate('100','50','2','8','4','10');
+  near(r.grossKg,0.08);
+  near(r.removedKg,0.00502654824574);
+  near(r.kg,0.07497345175426);
+  near(r.openPercent,6.28318530718);
+  near(m.perforatedPlate(50,100,2,8,4,10).kg,r.kg);
+  near(m.perforatedPlate(100,50,1,4,4,10).openPercent,r.openPercent);
+});
+test('zero holes leave a solid sheet, and the area estimate assumes no layout',()=>{
+  const plain=m.plate(100,50,2,8).kg;
+  a.deepEqual(m.perforatedPlate(100,50,2,8,0,0),{grossKg:plain,removedKg:0,kg:plain,openPercent:0});
+  near(m.perforatedPlate(100,50,2,8,0,10).kg,plain);
+  near(m.perforatedPlate(10,10,1,1,1,10).openPercent,25*Math.PI);
+});
+test('perforated sheet rejects invalid dimensions, hole counts and excessive removed area',()=>{
+  for(const v of [-1,0,'',NaN,Infinity]){
+    for(const k of [0,1,2,3,5]){
+      const args=[100,50,2,8,4,10];args[k]=v;
+      a.throws(()=>m.perforatedPlate(...args));
+    }
+  }
+  for(const n of [-1,1.5,'',null,NaN,Infinity,Number.MAX_SAFE_INTEGER+1])
+    a.throws(()=>m.perforatedPlate(100,50,2,8,n,1e-5),/Hole count/);
+  a.throws(()=>m.perforatedPlate(100,50,2,8,0,-1),/diameter/);
+  a.throws(()=>m.perforatedPlate(100,50,2,8,1,51),/diameter/);
+  a.throws(()=>m.perforatedPlate(50,100,2,8,1,51),/diameter/);
+  a.throws(()=>m.perforatedPlate(10,10,2,8,2,10),/area/);
+  a.throws(()=>m.perforatedPlate(10,5*Math.PI,2,8,2,10),/area/);
+  a.throws(()=>m.perforatedPlate(1e300,1e300,2,8,1,1),/range/);
+});
 test('plate yield counts only the gaps between blanks',()=>{
   a.deepEqual(m.plateYield(320,210,100,100,10),
     {columns:3,rows:2,count:6,rotated:false,leftoverMm2:7200});
@@ -56,6 +88,32 @@ test('reducer shell equals independent mean annulus integral',()=>near(m.reducer
 test('reject invalid reducer',()=>{a.throws(()=>m.reducer(50,60,3,100,7.9));a.throws(()=>m.reducer(100,60,30,100,7.9));});
 test('kg lb round trip',()=>{near(m.lbToKg(1),0.45359237);near(m.lbToKg(m.kgToLb(23)),23);});
 test('BOM totals, mixed pricing and CSV',()=>{const rows=[{shape:'Pipe',dimensions:'60, 3',density:7.9,pieces:4,kg:10,value:500},{shape:'Plate',dimensions:'100',density:7.9,pieces:2,kg:6,value:null}];a.deepEqual(m.bomTotals(rows),{count:2,pieces:6,kg:16,value:500,priced:1});a.match(m.bomCSV(rows),/"60, 3"/);a.match(m.bomCSV(rows),/"6.000000",""/);});
+test('BOM groups keep first-seen order, mixed prices, quantities and original lines',()=>{
+  const rows=Object.freeze([
+    {material:'Steel',shape:'Plate',dimensions:'A',density:7.85,pieces:2,kg:10,value:15},
+    {material:'Steel',shape:'Bar',density:7.85,pieces:1,kg:3,value:0},
+    {material:'Steel',shape:'Plate',dimensions:'B',density:7.85,pieces:5,kg:2,value:null},
+    {material:'Alloy',shape:'Plate',density:7.85,pieces:4,kg:4}
+  ].map(Object.freeze));
+  const csv=m.bomCSV(rows);
+  a.deepEqual(m.bomGroups([]),[]);
+  a.deepEqual(m.bomGroups(rows),[
+    {material:'Steel',shape:'Plate',density:7.85,count:2,pieces:7,kg:12,value:15,priced:1},
+    {material:'Steel',shape:'Bar',density:7.85,count:1,pieces:1,kg:3,value:0,priced:1},
+    {material:'Alloy',shape:'Plate',density:7.85,count:1,pieces:4,kg:4,value:0,priced:0}
+  ]);
+  a.deepEqual(m.bomTotals(rows),{count:4,pieces:12,kg:19,value:15,priced:2});
+  a.equal(m.bomCSV(rows),csv);
+});
+test('BOM groups distinguish custom densities before display rounding',()=>{
+  const line={shape:'Plate',density:7.851,kg:1,pieces:1};
+  const groups=m.bomGroups([line,{...line,density:7.852},{...line,material:'Steel'},line]);
+  a.deepEqual(groups.map(g=>[g.material,g.density,g.pieces,g.priced]),[
+    ['Custom density',7.851,2,0],['Custom density',7.852,1,0],['Steel',7.851,1,0]
+  ]);
+  a.throws(()=>m.bomGroups([{...line,kg:-1}]));
+  a.throws(()=>m.bomGroups(null));
+});
 test('BOM CSV escapes malicious formula strings',()=>a.match(m.bomCSV([{shape:'=IMPORTXML()',dimensions:'"quoted"',density:7.9,pieces:1,kg:1,value:0}]),/"'=IMPORTXML\(\)","""quoted"""/));
 
 test('available mass to whole pieces, with remainder and decimal fit',()=>{a.deepEqual(m.piecesFromMass(320,150),{count:2,remainderKg:20});a.deepEqual(m.piecesFromMass(2,3),{count:0,remainderKg:2});a.deepEqual(m.piecesFromMass(0,3),{count:0,remainderKg:0});a.equal(m.piecesFromMass(0.3,0.1).count,3);a.equal(m.piecesFromMass(299.99,150).count,1);for(const [kg,unit] of [[-1,3],[10,0],[10,-2],['',3],[Infinity,3],[1e20,1]])a.throws(()=>m.piecesFromMass(kg,unit));});

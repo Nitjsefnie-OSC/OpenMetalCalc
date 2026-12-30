@@ -33,11 +33,20 @@ For a complete example with a material list and CSV export, see the [worked work
 - Product-family navigation: pipes/tubes, butt-weld fittings, forged fittings, flanges, plates/sheets and rods/bars. Planned subtypes are explicitly labelled and are not selectable calculators.
 - Mass-to-length, available mass to whole pieces and remainder, mm-to-inch and kg-to-lb conversion.
 - Session-only material/BOM list with CSV export and formula-injection protection for text cells.
+  Select **Group by material and shape** to see piece, mass and priced-value subtotals across sizes. Custom densities stay separate from named materials and use their unrounded g/cm³ values. A blank price is excluded, while a zero price counts. Use one currency throughout. Switch grouping off to edit the list. CSV always contains the original lines.
 - Typical editable density inputs, piece quantity and optional price per kg.
 
 ## Calculations and limits
 
 All geometric dimensions use mm except per-piece length (m). Density is in g/cm³. Cross-sectional area × density / 1000 gives kg/m; volume in mm³ × density / 1,000,000 gives kg. Pipe area = πt(D−t). Actual weight differs due to dimensional tolerances, welds, corner radii, temperature, density and machining. Reference dimensions are limited nominal estimates, not a replacement for a current verified standard or supplier drawing. Flat flange excludes hubs, raised faces and complex reliefs. Bend uses constant circular section swept along a circular centerline. Reducer is a straight frustum model with constant radial wall, not a formed fitting model. BOM values assume all priced lines use the same currency and are not tax/discount calculations. This is **not** a pressure design tool, certification tool, or standards compliance checker.
+
+### Perforated sheet
+
+Enter the number of circular through-holes **per sheet**, their common diameter in mm and the number of sheets. The calculator subtracts the total hole area from width × length. It shows gross and removed mass per sheet and the percentage of the face that is open. The total weight, price and material list use the net mass of all sheets. Set the hole count to zero for a solid sheet.
+
+For a 100 × 50 × 2 mm sheet at 8 g/cm³, the solid volume is 10 cm³ and the mass is 80 g. Four 10 mm holes remove 100π mm² of face area (6.283%) and 0.2π cm³ of material. Each sheet weighs about 74.973 g after perforation. Three sheets add about 0.225 kg to the list.
+
+This area estimate cannot verify hole placement, spacing, overlap or edge margins. Check the actual drawing separately.
 
 ### Rectangular blank yield
 

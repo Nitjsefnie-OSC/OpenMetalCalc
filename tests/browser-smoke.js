@@ -2,6 +2,7 @@
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
+const {readFile}=require('node:fs/promises');
 const assert=require('node:assert/strict');
 
 async function checkTubeClearance(browser){
@@ -46,7 +47,7 @@ async function checkPieces(browser){
           document.querySelector('#calc').addEventListener('submit',()=>window.calcSubmissions++);
         });
         const tabs=await p.getByRole('tab').allTextContents();
-        assert.equal(tabs.length,10);
+        assert.equal(tabs.length,11);
         assert.deepEqual(await p.locator('#tabs .product-name').allTextContents(),['Pipes / tubes','Butt-weld fittings','Forged fittings','Flanges','Plates / sheets','Rods / bars']);
         assert.equal(await p.getByRole('group',{name:'Forged fittings'}).getByRole('tab').count(),0);
         assert.match(await p.getByRole('group',{name:'Flanges'}).innerText(),/WNRF, BLRF, SORF/);
@@ -126,10 +127,85 @@ async function checkPieces(browser){
         await p.locator('#f_n').fill('0');
         assert.equal(await p.locator('#f_n').evaluate(el=>el.checkValidity()),true);
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+        await p.getByRole('tab',{name:'Perforated sheet'}).click();
+        assert.equal(await p.locator('#cut').isVisible(),false);
+        for(const [id,value] of Object.entries({f_w:100,f_l:50,f_t:2,f_n:4,f_hole:10,f_pieces:3,density:8,rate:100}))
+          await p.locator('#'+id).fill(String(value));
+        assert.equal(await p.locator('#mainValue').innerText(),'0.225 kg');
+        assert.match(await p.locator('#details').innerText(),/6\.283%/);
+        assert.match(await p.locator('#warning').innerText(),/spacing and edge margins/);
+        await p.locator('#addBOM').click();
+        const line=p.locator('#bomRows tr td');
+        assert.equal(await line.nth(4).innerText(),'0.225');
+        assert.equal(await line.nth(5).innerText(),'22.49');
+        assert.match(await line.nth(1).innerText(),/Holes per sheet: 4/);
+        await p.locator('#f_n').fill('0');
+        await p.locator('#f_hole').fill('0');
+        assert.equal(await p.locator('#mainValue').innerText(),'0.240 kg');
+        await p.locator('#f_n').fill('1');
+        assert.equal(await p.locator('#mainValue').innerText(),'—');
+        await p.locator('#addBOM').click();
+        assert.equal(await p.locator('#bomRows tr').count(),1);
+        await p.locator('#f_pieces').fill('9007199254740992');
+        await p.locator('#f_hole').fill('10');
+        assert.match(await p.locator('#error').innerText(),/Piece count/);
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
         assert.deepEqual(errors,[]);
       }finally{await p.close();}
     }
   }
+}
+
+async function checkBOMGroups(p){
+  const toggle=p.getByRole('checkbox',{name:'Group by material and shape'});
+  const rows=p.locator('#bomRows tr');
+  assert.equal(await toggle.isChecked(),false);
+  await toggle.check();
+  assert.equal(await rows.count(),0);
+  assert.equal(await p.locator('#export').isDisabled(),true);
+  await toggle.uncheck();
+  await p.getByRole('tab',{name:'Plate / flat stock',exact:true}).click();
+  await p.locator('#f_l').fill('1000');
+  await p.locator('#f_t').fill('1');
+  for(const [material,width,pieces,price] of [
+    ['Carbon steel (typical)','1000','2','2'],['Aluminium (typical)','1000','4','0'],
+    ['Carbon steel (typical)','500','3',''],['Custom density','1000','1','']
+  ]){
+    await p.locator('#material').selectOption({label:material});
+    if(material==='Custom density')await p.locator('#density').fill('7.85');
+    await p.locator('#f_w').fill(width);
+    await p.locator('#f_pieces').fill(pieces);
+    await p.locator('#rate').fill(price);
+    await p.locator('#addBOM').click();
+  }
+  const original=await rows.allTextContents();
+  assert.equal(original.length,4);
+  async function csv(){
+    const download=p.waitForEvent('download');
+    await p.locator('#export').click();
+    const file=await download;
+    return readFile(await file.path(),'utf8');
+  }
+  const detailCSV=await csv();
+  await toggle.check();
+  assert.equal(await rows.count(),3);
+  assert.deepEqual((await rows.nth(0).locator('td').allTextContents()).slice(1,6),
+    ['Carbon steel (typical)','7.85','5','27.475','31.40 (1/2 lines priced)']);
+  assert.equal(await rows.nth(1).locator('td').nth(5).textContent(),'0.00');
+  assert.equal(await rows.nth(2).locator('td').nth(5).textContent(),'—');
+  assert.equal(await p.locator('#bomTotal').innerText(),'Grand total · 46.125 kg');
+  assert.equal(await p.locator('#bomCount').innerText(),'4 lines · 10 pieces');
+  assert.match(await p.locator('#bomValue').innerText(),/31\.40 \(2\/4 lines priced/);
+  assert.equal(await csv(),detailCSV);
+  assert.equal(await rows.locator('button').count(),0);
+  await toggle.uncheck();
+  assert.deepEqual(await rows.allTextContents(),original);
+  await rows.nth(2).locator('button').click();
+  await toggle.check();
+  assert.equal(await rows.nth(0).locator('td').nth(5).textContent(),'31.40');
+  await p.locator('#clearBOM').click();
+  assert.equal(await rows.count(),0);
+  await toggle.uncheck();
 }
 
 (async()=>{
@@ -176,6 +252,8 @@ async function checkPieces(browser){
     await p.locator('#density').fill('0');assert.equal(await p.locator('#pieceCount').innerText(),'—');
     assert.equal(await p.locator('#developer-demo video source').getAttribute('src'),'media/developer-demo.mp4');
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await checkBOMGroups(p);
+    assert.deepEqual(errors,[]);
     await checkPieces(browser);
     await checkTubeClearance(browser);
     console.log('Browser smoke tests passed (including Pieces on all shapes, both builds and viewports).');

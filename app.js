@@ -10,6 +10,7 @@ const defs={
  hex:{name:'Hex bar',fields:[['af','Across flats (mm)',30],['length','Length per piece (m)',1],['pieces','Pieces',1]],note:'Regular solid hexagonal section using across-flats dimension.'},
  bend:{name:'Pipe bend',fields:[['od','Outside diameter (mm)',60.32],['t','Wall thickness (mm)',3.91],['radius','Centerline radius (mm)',76.2],['angle','Bend angle (degrees)',90],['pieces','Pieces',1]],note:'Ideal constant circular cross-section along a circular centerline, without tangents or forming variation.'},
  reducer:{name:'Conical reducer',fields:[['od','Large outside diameter (mm)',114.3],['small','Small outside diameter (mm)',60.3],['t','Radial wall (mm)',4],['height','Straight axial height (mm)',100],['pieces','Pieces',1]],note:'Ideal straight concentric frustum, constant radial (not normal) thickness; does not model formed fitting ends or transitions.'},
+ perforated:{name:'Perforated sheet',fields:[['w','Width (mm)',1000],['l','Length (mm)',2000],['t','Thickness (mm)',2],['n','Holes per sheet',1000,0],['hole','Hole diameter (mm)',10,0],['pieces','Pieces',1]],note:'Area estimate for equal circular through-holes. Check hole placement, spacing and edge margins separately.'},
  plate:{name:'Plate / flat stock',fields:[['w','Width (mm)',1000],['l','Length (mm)',2000],['t','Thickness (mm)',5],['pieces','Pieces',1]],note:'Uniform solid rectangular plate.'}
 };
 const families=[
@@ -17,7 +18,7 @@ const families=[
  {name:'Butt-weld fittings',shapes:['bend','reducer'],planned:'Tees, caps, eccentric reducers'},
  {name:'Forged fittings',shapes:[],planned:'Elbows, tees, reducers, couplings, unions, plugs and caps'},
  {name:'Flanges',shapes:['flange'],planned:'WNRF, BLRF, SORF, socket-weld and lap-joint'},
- {name:'Plates / sheets',shapes:['plate']},
+ {name:'Plates / sheets',shapes:['plate','perforated']},
  {name:'Rods / bars',shapes:['bar','squareBar','rectBar','hex']}
 ];
 let shape='pipe',last=null,bom=[];
@@ -62,12 +63,19 @@ function calculate(){
   else if(shape==='bend'){result=M.bend(val('od'),val('t'),val('radius'),val('angle'),d);rows.push(['Arc centerline length',fmt(result.arcLength)+' m']);}
   else if(shape==='reducer'){result=M.reducer(val('od'),val('small'),val('t'),val('height'),d);}
   else if(shape==='flange'){result=M.flange(val('od'),val('id'),val('t'),d,val('n'),val('hole'),val('pcd'));rows.push(['Gross mass per piece',fmt(result.grossKg)+' kg'],['Bolt-hole removal',fmt(result.removedKg)+' kg']);}
+  else if(shape==='perforated'){
+    if(!Number.isSafeInteger(quantity))throw new Error('Piece count is outside the supported range.');
+    result=M.perforatedPlate(val('w'),val('l'),val('t'),d,val('n'),val('hole'));
+    if(!Number.isFinite(result.kg*quantity))throw new Error('Total mass is outside the supported range.');
+    rows.push(['Gross mass per sheet',fmt(result.grossKg)+' kg'],['Removed per sheet',fmt(result.removedKg)+' kg'],
+      ['Open area',fmt(result.openPercent)+'%']);
+  }
   else{result=M.plate(val('w'),val('l'),val('t'),d);}
   if(result.kgPerM!==undefined){perM=result.kgPerM;unitsKg=perM*M.num(val('length'),'Length');total=M.mass(val('length'),perM,quantity);rows.push(['Cross-section',fmt(result.area,2)+' mm²'],['Weight per metre',fmt(perM)+' kg/m'],['Total length',fmt(Number(val('length'))*quantity)+' m']);}
   else{unitsKg=result.kg;total=unitsKg*quantity;}
   rows.push(['Weight per piece',fmt(unitsKg)+' kg'],['Quantity',String(quantity)],['Density',fmt(Number(d),2)+' g/cm³']);
   let price=$('rate').value===''?null:total*M.num($('rate').value,'Rate',0,true);if(price!==null)rows.push(['Estimated total value',fmt(price,2)+' (input currency)']);
-  $('mainValue').textContent=fmt(total)+' kg';$('mainLabel').textContent='Total theoretical weight';$('details').replaceChildren();
+  $('mainValue').textContent=fmt(total)+' kg';$('mainLabel').textContent=shape==='perforated'?'Total theoretical net weight':'Total theoretical weight';$('details').replaceChildren();
   rows.forEach(([k,v])=>{let el=document.createElement('div');el.className='detail';let a=document.createElement('span');a.textContent=k;let b=document.createElement('b');b.textContent=v;el.append(a,b);$('details').append(el);});
   $('inverseWrap').hidden=perM===null;last={shape:defs[shape].name,total,rows,perM,pieces:quantity,density:Number(d),value:price,unitsKg,dimensions:defs[shape].fields.filter(([k])=>k!=='pieces').map(([k,label])=>label+': '+val(k)).join('; ')};inverse();updatePiecesFit();
   $('warning').textContent=defs[shape].note+' Theoretical estimate only; verify actual dimensions, density and tolerances before procurement or fabrication. Not for pressure design or certification.';
@@ -108,9 +116,42 @@ $('inches').oninput=()=>{try{$('mm').value=Number(M.inToMm($('inches').value).to
 $('copy').onclick=async()=>{if(!last){$('copyStatus').textContent='Calculate first.';return;}const text=last.shape+'\nTotal: '+fmt(last.total)+' kg\n'+last.rows.map(r=>r.join(': ')).join('\n')+'\nTheoretical mass estimate.';try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='Copied';}catch(e){const box=document.createElement('textarea');box.value=text;document.body.append(box);box.select();try{$('copyStatus').textContent=document.execCommand('copy')?'Copied':'Copy unavailable';}catch(e2){$('copyStatus').textContent='Copy unavailable';}box.remove();}};
 $('kg').oninput=()=>{try{$('lb').value=Number(M.kgToLb($('kg').value).toFixed(8));}catch(e){$('lb').value='';}};
 $('lb').oninput=()=>{try{$('kg').value=Number(M.lbToKg($('lb').value).toFixed(8));}catch(e){$('kg').value='';}};
-function renderBOM(){let totals=M.bomTotals(bom);$('bomRows').replaceChildren();for(let i=0;i<bom.length;i++){const r=bom[i];let tr=document.createElement('tr');for(const t of [r.shape,r.dimensions,fmt(r.density,2),String(r.pieces),fmt(r.kg),r.value===null?'—':fmt(r.value,2)]){let td=document.createElement('td');td.textContent=t;tr.append(td);}let td=document.createElement('td'),b=document.createElement('button');b.type='button';b.className='btn secondary compact';b.textContent='Remove';b.setAttribute('aria-label','Remove '+r.shape+' line '+(i+1));b.onclick=()=>{bom.splice(i,1);renderBOM();};td.append(b);tr.append(td);$('bomRows').append(tr);}
- $('bomCount').textContent=totals.count+' lines · '+totals.pieces+' pieces';$('bomTotal').textContent=fmt(totals.kg)+' kg';$('bomValue').textContent=totals.priced?fmt(totals.value,2)+' ('+totals.priced+' priced lines; same currency assumed)':'No priced lines';$('bomEmpty').hidden=bom.length>0;$('export').disabled=!bom.length;$('clearBOM').disabled=!bom.length;}
-$('addBOM').onclick=()=>{calculate();if(!last)return;bom.push({shape:last.shape,dimensions:last.dimensions,density:last.density,pieces:last.pieces,kg:last.total,value:last.value});renderBOM();$('bomStatus').textContent='Line added.';};
+function renderBOM(){
+ const totals=M.bomTotals(bom),grouped=$('groupBOM').checked;
+ const rows=grouped?M.bomGroups(bom):bom;
+ $('bomColumn').textContent=grouped?'Material':'Dimensions';
+ $('groupHint').hidden=!grouped;
+ $('bomRows').replaceChildren();
+ rows.forEach((r,i)=>{
+   const tr=document.createElement('tr');
+   let value=r.value===null?'—':fmt(r.value,2);
+   if(grouped){
+     if(!r.priced)value='—';
+     else if(r.priced<r.count)value+=' ('+r.priced+'/'+r.count+' lines priced)';
+   }
+   const cells=[r.shape,grouped?r.material:r.dimensions,grouped?String(r.density):fmt(r.density,2),String(r.pieces),fmt(r.kg),value];
+   for(const text of cells){
+     const td=document.createElement('td');td.textContent=text;tr.append(td);
+   }
+   const action=document.createElement('td');
+   if(!grouped){
+     const b=document.createElement('button');
+     b.type='button';b.className='btn secondary compact';b.textContent='Remove';
+     b.setAttribute('aria-label','Remove '+r.shape+' line '+(i+1));
+     b.onclick=()=>{bom.splice(i,1);renderBOM();};
+     action.append(b);
+   }
+   tr.append(action);$('bomRows').append(tr);
+ });
+ $('bomCount').textContent=totals.count+' lines · '+totals.pieces+' pieces';
+ $('bomTotal').textContent=(grouped?'Grand total · ':'')+fmt(totals.kg)+' kg';
+ const coverage=grouped?totals.priced+'/'+totals.count+' lines priced, ':totals.priced+' priced lines; ';
+ $('bomValue').textContent=totals.priced?fmt(totals.value,2)+' ('+coverage+'same currency assumed)':'No priced lines';
+ $('bomEmpty').hidden=bom.length>0;
+ $('export').disabled=!bom.length;$('clearBOM').disabled=!bom.length;
+}
+$('groupBOM').onchange=renderBOM;
+$('addBOM').onclick=()=>{calculate();if(!last)return;bom.push({material:M.materials[$('material').value]?.name,shape:last.shape,dimensions:last.dimensions,density:last.density,pieces:last.pieces,kg:last.total,value:last.value});renderBOM();$('bomStatus').textContent='Line added.';};
 $('clearBOM').onclick=()=>{bom=[];renderBOM();$('bomStatus').textContent='List cleared.';};
 $('export').onclick=()=>{const blob=new Blob([M.bomCSV(bom)],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);let a=document.createElement('a');a.href=url;a.download='openmetalcalc-bom.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 render();materialChange();renderBOM();
