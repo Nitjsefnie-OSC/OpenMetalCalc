@@ -32,6 +32,7 @@ For a complete example with a material list and CSV export, see the [worked work
 - Product-family navigation: pipes/tubes, butt-weld fittings, forged fittings, flanges, plates/sheets and rods/bars. Planned subtypes are explicitly labelled and are not selectable calculators.
 - Mass-to-length, available mass to whole pieces and remainder, mm-to-inch and kg-to-lb conversion.
 - Session-only material/BOM list with CSV export and formula-injection protection for text cells.
+  Select **Group by material and shape** to see piece, mass and priced-value subtotals across sizes. Custom densities stay separate from named materials and use their unrounded g/cm³ values. A blank price is excluded, while a zero price counts. Use one currency throughout. Switch grouping off to edit the list. CSV always contains the original lines.
 - Typical editable density inputs, piece quantity and optional price per kg.
 
 ## Calculations and limits

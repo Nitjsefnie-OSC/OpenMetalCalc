@@ -88,6 +88,32 @@ test('reducer shell equals independent mean annulus integral',()=>near(m.reducer
 test('reject invalid reducer',()=>{a.throws(()=>m.reducer(50,60,3,100,7.9));a.throws(()=>m.reducer(100,60,30,100,7.9));});
 test('kg lb round trip',()=>{near(m.lbToKg(1),0.45359237);near(m.lbToKg(m.kgToLb(23)),23);});
 test('BOM totals, mixed pricing and CSV',()=>{const rows=[{shape:'Pipe',dimensions:'60, 3',density:7.9,pieces:4,kg:10,value:500},{shape:'Plate',dimensions:'100',density:7.9,pieces:2,kg:6,value:null}];a.deepEqual(m.bomTotals(rows),{count:2,pieces:6,kg:16,value:500,priced:1});a.match(m.bomCSV(rows),/"60, 3"/);a.match(m.bomCSV(rows),/"6.000000",""/);});
+test('BOM groups keep first-seen order, mixed prices, quantities and original lines',()=>{
+  const rows=Object.freeze([
+    {material:'Steel',shape:'Plate',dimensions:'A',density:7.85,pieces:2,kg:10,value:15},
+    {material:'Steel',shape:'Bar',density:7.85,pieces:1,kg:3,value:0},
+    {material:'Steel',shape:'Plate',dimensions:'B',density:7.85,pieces:5,kg:2,value:null},
+    {material:'Alloy',shape:'Plate',density:7.85,pieces:4,kg:4}
+  ].map(Object.freeze));
+  const csv=m.bomCSV(rows);
+  a.deepEqual(m.bomGroups([]),[]);
+  a.deepEqual(m.bomGroups(rows),[
+    {material:'Steel',shape:'Plate',density:7.85,count:2,pieces:7,kg:12,value:15,priced:1},
+    {material:'Steel',shape:'Bar',density:7.85,count:1,pieces:1,kg:3,value:0,priced:1},
+    {material:'Alloy',shape:'Plate',density:7.85,count:1,pieces:4,kg:4,value:0,priced:0}
+  ]);
+  a.deepEqual(m.bomTotals(rows),{count:4,pieces:12,kg:19,value:15,priced:2});
+  a.equal(m.bomCSV(rows),csv);
+});
+test('BOM groups distinguish custom densities before display rounding',()=>{
+  const line={shape:'Plate',density:7.851,kg:1,pieces:1};
+  const groups=m.bomGroups([line,{...line,density:7.852},{...line,material:'Steel'},line]);
+  a.deepEqual(groups.map(g=>[g.material,g.density,g.pieces,g.priced]),[
+    ['Custom density',7.851,2,0],['Custom density',7.852,1,0],['Steel',7.851,1,0]
+  ]);
+  a.throws(()=>m.bomGroups([{...line,kg:-1}]));
+  a.throws(()=>m.bomGroups(null));
+});
 test('BOM CSV escapes malicious formula strings',()=>a.match(m.bomCSV([{shape:'=IMPORTXML()',dimensions:'"quoted"',density:7.9,pieces:1,kg:1,value:0}]),/"'=IMPORTXML\(\)","""quoted"""/));
 
 test('available mass to whole pieces, with remainder and decimal fit',()=>{a.deepEqual(m.piecesFromMass(320,150),{count:2,remainderKg:20});a.deepEqual(m.piecesFromMass(2,3),{count:0,remainderKg:2});a.deepEqual(m.piecesFromMass(0,3),{count:0,remainderKg:0});a.equal(m.piecesFromMass(0.3,0.1).count,3);a.equal(m.piecesFromMass(299.99,150).count,1);for(const [kg,unit] of [[-1,3],[10,0],[10,-2],['',3],[Infinity,3],[1e20,1]])a.throws(()=>m.piecesFromMass(kg,unit));});

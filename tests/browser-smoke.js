@@ -2,6 +2,7 @@
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
+const {readFile}=require('node:fs/promises');
 const assert=require('node:assert/strict');
 
 // Check native form validity as well as the calculator and BOM paths, since
@@ -133,6 +134,58 @@ async function checkPieces(browser){
   }
 }
 
+async function checkBOMGroups(p){
+  const toggle=p.getByRole('checkbox',{name:'Group by material and shape'});
+  const rows=p.locator('#bomRows tr');
+  assert.equal(await toggle.isChecked(),false);
+  await toggle.check();
+  assert.equal(await rows.count(),0);
+  assert.equal(await p.locator('#export').isDisabled(),true);
+  await toggle.uncheck();
+  await p.getByRole('tab',{name:'Plate / flat stock',exact:true}).click();
+  await p.locator('#f_l').fill('1000');
+  await p.locator('#f_t').fill('1');
+  for(const [material,width,pieces,price] of [
+    ['Carbon steel (typical)','1000','2','2'],['Aluminium (typical)','1000','4','0'],
+    ['Carbon steel (typical)','500','3',''],['Custom density','1000','1','']
+  ]){
+    await p.locator('#material').selectOption({label:material});
+    if(material==='Custom density')await p.locator('#density').fill('7.85');
+    await p.locator('#f_w').fill(width);
+    await p.locator('#f_pieces').fill(pieces);
+    await p.locator('#rate').fill(price);
+    await p.locator('#addBOM').click();
+  }
+  const original=await rows.allTextContents();
+  assert.equal(original.length,4);
+  async function csv(){
+    const download=p.waitForEvent('download');
+    await p.locator('#export').click();
+    const file=await download;
+    return readFile(await file.path(),'utf8');
+  }
+  const detailCSV=await csv();
+  await toggle.check();
+  assert.equal(await rows.count(),3);
+  assert.deepEqual((await rows.nth(0).locator('td').allTextContents()).slice(1,6),
+    ['Carbon steel (typical)','7.85','5','27.475','31.40 (1/2 lines priced)']);
+  assert.equal(await rows.nth(1).locator('td').nth(5).textContent(),'0.00');
+  assert.equal(await rows.nth(2).locator('td').nth(5).textContent(),'—');
+  assert.equal(await p.locator('#bomTotal').innerText(),'Grand total · 46.125 kg');
+  assert.equal(await p.locator('#bomCount').innerText(),'4 lines · 10 pieces');
+  assert.match(await p.locator('#bomValue').innerText(),/31\.40 \(2\/4 lines priced/);
+  assert.equal(await csv(),detailCSV);
+  assert.equal(await rows.locator('button').count(),0);
+  await toggle.uncheck();
+  assert.deepEqual(await rows.allTextContents(),original);
+  await rows.nth(2).locator('button').click();
+  await toggle.check();
+  assert.equal(await rows.nth(0).locator('td').nth(5).textContent(),'31.40');
+  await p.locator('#clearBOM').click();
+  assert.equal(await rows.count(),0);
+  await toggle.uncheck();
+}
+
 (async()=>{
   const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
   try{
@@ -177,6 +230,8 @@ async function checkPieces(browser){
     await p.locator('#density').fill('0');assert.equal(await p.locator('#pieceCount').innerText(),'—');
     assert.equal(await p.locator('#developer-demo video source').getAttribute('src'),'media/developer-demo.mp4');
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await checkBOMGroups(p);
+    assert.deepEqual(errors,[]);
     await checkPieces(browser);
     console.log('Browser smoke tests passed (including Pieces on all shapes, both builds and viewports).');
   }finally{await browser.close();}
