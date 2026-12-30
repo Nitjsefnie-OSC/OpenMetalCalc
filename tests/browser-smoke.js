@@ -208,6 +208,97 @@ async function checkBOMGroups(p){
   await toggle.uncheck();
 }
 
+// The list survives a reload only when asked to, and nothing overwrites a saved one before it is restored.
+async function checkSavedList(browser){
+  for(const filename of ['index.html','OpenMetalCalc.html']){
+    const url=pathToFileURL(path.resolve(__dirname,'..',filename)).href;
+    const context=await browser.newContext({viewport:{width:375,height:812}});
+    const errors=[];context.on('weberror',e=>errors.push(e.error().message));
+    try{
+      const p=await context.newPage();
+      const keep=p.locator('#keepBOM'),restore=p.locator('#restoreBOM'),remove=p.locator('#deleteSaved');
+      const status=p.locator('#keepStatus'),rows=p.locator('#bomRows tr');
+      const add=()=>p.locator('#addBOM').click();
+      const saved=()=>p.evaluate(()=>localStorage.getItem('openmetalcalc.bom'));
+      await p.goto(url);
+      await add();
+      assert.equal(await saved(),null,filename+' saves nothing unasked');
+      await p.reload();
+      assert.equal(await rows.count(),0);
+      assert.equal(await restore.isVisible(),false);
+      assert.equal(await remove.isVisible(),false);
+
+      await keep.check();
+      await add();await add();
+      await p.reload();
+      assert.equal(await rows.count(),0);
+      assert.equal(await keep.isVisible(),false);
+      assert.match(await status.innerText(),/2 lines/);
+      const before=await saved();
+      await p.locator('#f_pieces').fill('3');
+      await add();
+      assert.equal(await saved(),before,filename+' keeps the saved list until it is restored');
+      await restore.click();
+      assert.deepEqual(await rows.locator('td:nth-child(4)').allInnerTexts(),['1','1','3']);
+      assert.equal(await keep.isChecked(),true);
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'keepBOM');
+      assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+
+      // A second tab that restores and changes the list stops the first from overwriting it.
+      const other=await context.newPage();
+      await other.goto(url);
+      await other.locator('#restoreBOM').click();
+      await other.locator('#addBOM').click();
+      await status.filter({hasText:'Another tab'}).waitFor();
+      await add();
+      assert.equal(JSON.parse(await saved()).rows.length,4);
+      await other.close();
+
+      await p.reload();
+      await remove.click();
+      assert.equal(await saved(),null);
+      assert.equal(await keep.isVisible(),true);
+      assert.equal(await keep.isChecked(),false);
+
+      // An empty list keeps the choice; clearing the box deletes the copy.
+      await keep.check();
+      await add();
+      await p.locator('#clearBOM').click();
+      await p.reload();
+      assert.equal(await keep.isChecked(),true);
+      await add();
+      await keep.uncheck();
+      assert.equal(await saved(),null);
+
+      for(const text of ['{"version":2,"rows":[]}','{"version":1,"rows":[{"shape":"<img src=x onerror=alert(1)>"}]}']){
+        await p.evaluate(value=>localStorage.setItem('openmetalcalc.bom',value),text);
+        await p.reload();
+        assert.match(await status.innerText(),/cannot be restored/);
+        assert.equal(await restore.isVisible(),false);
+        await add();
+        assert.equal(await saved(),text);
+        await remove.click();
+      }
+
+      const full=await context.newPage();
+      await full.addInitScript(()=>{Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError');};});
+      await full.goto(url);
+      await full.locator('#keepBOM').click();
+      assert.match(await full.locator('#keepStatus').innerText(),/could not save/);
+      assert.equal(await full.locator('#keepBOM').isChecked(),false);
+      await full.close();
+
+      const blocked=await context.newPage();
+      await blocked.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError');}}));
+      await blocked.goto(url);
+      assert.equal(await blocked.locator('#keepBOM').isDisabled(),true);
+      await blocked.locator('#addBOM').click();
+      assert.equal(await blocked.locator('#bomRows tr').count(),1);
+      assert.deepEqual(errors,[]);
+    }finally{await context.close();}
+  }
+}
+
 (async()=>{
   const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
   try{
@@ -256,6 +347,7 @@ async function checkBOMGroups(p){
     assert.deepEqual(errors,[]);
     await checkPieces(browser);
     await checkTubeClearance(browser);
+    await checkSavedList(browser);
     console.log('Browser smoke tests passed (including Pieces on all shapes, both builds and viewports).');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

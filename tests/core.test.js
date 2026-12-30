@@ -114,6 +114,23 @@ test('BOM groups distinguish custom densities before display rounding',()=>{
   a.throws(()=>m.bomGroups([{...line,kg:-1}]));
   a.throws(()=>m.bomGroups(null));
 });
+test('a saved list comes back unchanged',()=>{
+  const rows=[
+    {shape:'Pipe / tube',dimensions:'Outside diameter (mm): 60.32; <b>"x"</b>',density:7.9,pieces:4,kg:0.1+0.2,value:0},
+    {shape:'Plate / flat stock',dimensions:'',density:8,pieces:1e21,kg:1e-7,value:null}
+  ];
+  a.deepEqual(m.bomFromJSON(m.bomToJSON(rows)),rows);
+  a.deepEqual(m.bomFromJSON(m.bomToJSON([])),[]);
+});
+test('a saved list with one bad line is rejected whole',()=>{
+  const good={shape:'Bar',dimensions:'',density:7.9,pieces:1,kg:1,value:null};
+  const save=row=>JSON.stringify({version:1,rows:[good,row]});
+  a.equal(m.bomFromJSON(save(good)).length,2);
+  for(const bad of [{shape:1},{dimensions:null},{density:0},{density:'7.9'},{pieces:1.5},{pieces:0},{kg:-1},{kg:null},{value:-1},{value:'5'},{value:undefined}])
+    a.throws(()=>m.bomFromJSON(save({...good,...bad})),/^Error: Line 2 /,JSON.stringify(bad));
+  for(const row of [null,3,[],'x'])a.throws(()=>m.bomFromJSON(save(row)),/^Error: Line 2 /);
+  for(const text of ['','{','null','[]','{"version":1}','{"version":2,"rows":[]}'])a.throws(()=>m.bomFromJSON(text),/^Error: The saved list /);
+});
 test('BOM CSV escapes malicious formula strings',()=>a.match(m.bomCSV([{shape:'=IMPORTXML()',dimensions:'"quoted"',density:7.9,pieces:1,kg:1,value:0}]),/"'=IMPORTXML\(\)","""quoted"""/));
 
 test('available mass to whole pieces, with remainder and decimal fit',()=>{a.deepEqual(m.piecesFromMass(320,150),{count:2,remainderKg:20});a.deepEqual(m.piecesFromMass(2,3),{count:0,remainderKg:2});a.deepEqual(m.piecesFromMass(0,3),{count:0,remainderKg:0});a.equal(m.piecesFromMass(0.3,0.1).count,3);a.equal(m.piecesFromMass(299.99,150).count,1);for(const [kg,unit] of [[-1,3],[10,0],[10,-2],['',3],[Infinity,3],[1e20,1]])a.throws(()=>m.piecesFromMass(kg,unit));});

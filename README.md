@@ -32,13 +32,19 @@ For a complete example with a material list and CSV export, see the [worked work
 - Solid round, square, rectangular and hex bars; custom plates (width, length, thickness); ideal pipe bends and straight concentric reducer shells.
 - Product-family navigation: pipes/tubes, butt-weld fittings, forged fittings, flanges, plates/sheets and rods/bars. Planned subtypes are explicitly labelled and are not selectable calculators.
 - Mass-to-length, available mass to whole pieces and remainder, mm-to-inch and kg-to-lb conversion.
-- Session-only material/BOM list with CSV export and formula-injection protection for text cells.
+- Material/BOM list with CSV export and formula-injection protection for text cells. It can be kept in the browser on request.
   Select **Group by material and shape** to see piece, mass and priced-value subtotals across sizes. Custom densities stay separate from named materials and use their unrounded g/cm³ values. A blank price is excluded, while a zero price counts. Use one currency throughout. Switch grouping off to edit the list. CSV always contains the original lines.
 - Typical editable density inputs, piece quantity and optional price per kg.
 
 ## Calculations and limits
 
 All geometric dimensions use mm except per-piece length (m). Density is in g/cm³. Cross-sectional area × density / 1000 gives kg/m; volume in mm³ × density / 1,000,000 gives kg. Pipe area = πt(D−t). Actual weight differs due to dimensional tolerances, welds, corner radii, temperature, density and machining. Reference dimensions are limited nominal estimates, not a replacement for a current verified standard or supplier drawing. Flat flange excludes hubs, raised faces and complex reliefs. Bend uses constant circular section swept along a circular centerline. Reducer is a straight frustum model with constant radial wall, not a formed fitting model. BOM values assume all priced lines use the same currency and are not tax/discount calculations. This is **not** a pressure design tool, certification tool, or standards compliance checker.
+
+### Keeping the material list
+
+The list is gone when the page is closed or reloaded, unless **Keep this list in this browser** is ticked. The page then saves every change in the browser's local storage; nothing is sent anywhere. On the next visit, choose **Restore saved list** or **Delete saved list**. Restoring puts the saved lines before any lines you've already added. Clearing the box deletes the saved list too.
+
+Anyone who uses the same browser profile can see a saved list. A browser may also delete it, for example when site data is cleared or a private window is closed, so export a CSV for your records. When the list is open in two tabs, only the tab that changed it last goes on saving.
 
 ### Perforated sheet
 

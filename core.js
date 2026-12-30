@@ -131,5 +131,22 @@
   }
   function csvCell(value){const s=String(value??'');const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';}
   function bomCSV(rows){bomTotals(rows);const header=['shape','dimensions','density_g_cm3','pieces','theoretical_mass_kg','estimated_value'];return [header.map(csvCell).join(','),...rows.map(r=>[r.shape,r.dimensions,r.density,r.pieces,Number(r.kg).toFixed(6),r.value===null||r.value===undefined?'':Number(r.value).toFixed(2)].map(csvCell).join(','))].join('\r\n')+'\r\n';}
-  return {tubeClearance,materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,perforatedPlate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomGroups,bomCSV,integer,num};
+  function bomToJSON(rows){
+    return JSON.stringify({version:1,rows:rows.map(({shape,dimensions,density,pieces,kg,value})=>({shape,dimensions,density,pieces,kg,value}))});
+  }
+  function bomFromJSON(text){
+    let data;
+    try{data=JSON.parse(text);}catch(e){throw new Error('The saved list is not valid JSON.');}
+    if(data?.version!==1||!Array.isArray(data.rows))throw new Error('The saved list has an unknown format.');
+    return data.rows.map((row,i)=>{
+      const line='Line '+(i+1)+' ';
+      const {shape,dimensions,density,pieces,kg,value}=row??{};
+      if(typeof shape!=='string'||typeof dimensions!=='string')throw new Error(line+'shape and dimensions must be text.');
+      if([density,pieces,kg].some(n=>typeof n!=='number')||(value!==null&&typeof value!=='number'))throw new Error(line+'values must be numbers.');
+      num(density,line+'density');integer(pieces,line+'pieces');num(kg,line+'mass');
+      if(value!==null)num(value,line+'value',0,true);
+      return {shape,dimensions,density,pieces,kg,value};
+    });
+  }
+  return {tubeClearance,materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,perforatedPlate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomGroups,bomCSV,bomToJSON,bomFromJSON,integer,num};
 });

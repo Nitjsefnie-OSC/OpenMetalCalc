@@ -149,12 +149,50 @@ function renderBOM(){
  $('bomValue').textContent=totals.priced?fmt(totals.value,2)+' ('+coverage+'same currency assumed)':'No priced lines';
  $('bomEmpty').hidden=bom.length>0;
  $('export').disabled=!bom.length;$('clearBOM').disabled=!bom.length;
+ saveBOM();
 }
 $('groupBOM').onchange=renderBOM;
 $('addBOM').onclick=()=>{calculate();if(!last)return;bom.push({material:M.materials[$('material').value]?.name,shape:last.shape,dimensions:last.dimensions,density:last.density,pieces:last.pieces,kg:last.total,value:last.value});renderBOM();$('bomStatus').textContent='Line added.';};
 $('clearBOM').onclick=()=>{bom=[];renderBOM();$('bomStatus').textContent='List cleared.';};
 $('export').onclick=()=>{const blob=new Blob([M.bomCSV(bom)],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);let a=document.createElement('a');a.href=url;a.download='openmetalcalc-bom.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-render();materialChange();renderBOM();
+// A list left by an earlier visit is never overwritten: it has to be restored or deleted before saving starts again.
+const savedKey='openmetalcalc.bom';
+let saving=false;
+function showSaved(message,{pending=false,readable=false}={}){
+  $('keepField').hidden=pending;$('keepBOM').checked=saving;
+  $('restoreBOM').hidden=!readable;$('deleteSaved').hidden=!pending;
+  $('keepStatus').textContent=message;
+}
+function saveBOM(){
+  if(!saving)return;
+  try{localStorage.setItem(savedKey,M.bomToJSON(bom));}
+  catch(e){saving=false;showSaved('This browser could not save the list. Export it as CSV to keep it.');}
+}
+function checkSaved(message=''){
+  saving=false;
+  let text;
+  try{text=localStorage.getItem(savedKey);}
+  catch(e){$('keepBOM').disabled=true;showSaved('This browser does not allow saving the list.');return;}
+  if(text===null){showSaved(message);return;}
+  try{
+    const count=M.bomFromJSON(text).length;
+    // An empty saved list only records the choice to keep it.
+    if(!count){saving=!bom.length;showSaved(message);return;}
+    showSaved(message+'A list with '+count+(count===1?' line':' lines')+' is saved in this browser.',{pending:true,readable:true});
+  }catch(e){showSaved(message+'The list saved in this browser cannot be restored. '+e.message,{pending:true});}
+}
+$('keepBOM').onchange=()=>{
+  saving=$('keepBOM').checked;
+  if(saving){showSaved('Changes to the list are saved in this browser.');saveBOM();return;}
+  localStorage.removeItem(savedKey);showSaved('The saved list is deleted.');
+};
+$('restoreBOM').onclick=()=>{
+  try{bom=M.bomFromJSON(localStorage.getItem(savedKey)).concat(bom);}catch(e){checkSaved();return;}
+  saving=true;showSaved('List restored. Changes to it are saved in this browser.');renderBOM();$('keepBOM').focus();
+};
+$('deleteSaved').onclick=()=>{localStorage.removeItem(savedKey);checkSaved('The saved list is deleted.');$('keepBOM').focus();};
+addEventListener('storage',e=>{if(e.key===savedKey||e.key===null)checkSaved(saving?'Another tab changed the saved list, so this tab stopped saving. ':'');});
+render();materialChange();renderBOM();checkSaved();
 
 function showTubeClearance(){
  try{
