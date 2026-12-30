@@ -104,7 +104,19 @@
   function kgToLb(kg){return num(kg,'Kilograms',0,true)/0.45359237;}
   function lbToKg(lb){return num(lb,'Pounds',0,true)*0.45359237;}
   function bomTotals(rows){if(!Array.isArray(rows))throw new Error('BOM must be an array.');return rows.reduce((acc,r)=>({count:acc.count+1,pieces:acc.pieces+integer(r.pieces,'Pieces'),kg:acc.kg+num(r.kg,'Line mass'),value:acc.value+(r.value===null||r.value===undefined?0:num(r.value,'Line value',0,true)),priced:acc.priced+(r.value===null||r.value===undefined?0:1)}),{count:0,pieces:0,kg:0,value:0,priced:0});}
+  function bomGroups(rows){
+    if(!Array.isArray(rows))throw new Error('BOM must be an array.');
+    const groups=new Map();
+    for(const row of rows){
+      // A density alone does not identify a grade. Keep custom densities at full precision.
+      const material=row.material||'Custom density',shape=row.shape,density=num(row.density,'Density');
+      const key=JSON.stringify([material,shape,density]);
+      if(!groups.has(key))groups.set(key,{material,shape,density,lines:[]});
+      groups.get(key).lines.push(row);
+    }
+    return Array.from(groups.values(),({lines,...group})=>({...group,...bomTotals(lines)}));
+  }
   function csvCell(value){const s=String(value??'');const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';}
   function bomCSV(rows){bomTotals(rows);const header=['shape','dimensions','density_g_cm3','pieces','theoretical_mass_kg','estimated_value'];return [header.map(csvCell).join(','),...rows.map(r=>[r.shape,r.dimensions,r.density,r.pieces,Number(r.kg).toFixed(6),r.value===null||r.value===undefined?'':Number(r.value).toFixed(2)].map(csvCell).join(','))].join('\r\n')+'\r\n';}
-  return {materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,perforatedPlate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomCSV,integer,num};
+  return {materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,perforatedPlate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomGroups,bomCSV,integer,num};
 });

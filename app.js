@@ -116,9 +116,42 @@ $('inches').oninput=()=>{try{$('mm').value=Number(M.inToMm($('inches').value).to
 $('copy').onclick=async()=>{if(!last){$('copyStatus').textContent='Calculate first.';return;}const text=last.shape+'\nTotal: '+fmt(last.total)+' kg\n'+last.rows.map(r=>r.join(': ')).join('\n')+'\nTheoretical mass estimate.';try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='Copied';}catch(e){const box=document.createElement('textarea');box.value=text;document.body.append(box);box.select();try{$('copyStatus').textContent=document.execCommand('copy')?'Copied':'Copy unavailable';}catch(e2){$('copyStatus').textContent='Copy unavailable';}box.remove();}};
 $('kg').oninput=()=>{try{$('lb').value=Number(M.kgToLb($('kg').value).toFixed(8));}catch(e){$('lb').value='';}};
 $('lb').oninput=()=>{try{$('kg').value=Number(M.lbToKg($('lb').value).toFixed(8));}catch(e){$('kg').value='';}};
-function renderBOM(){let totals=M.bomTotals(bom);$('bomRows').replaceChildren();for(let i=0;i<bom.length;i++){const r=bom[i];let tr=document.createElement('tr');for(const t of [r.shape,r.dimensions,fmt(r.density,2),String(r.pieces),fmt(r.kg),r.value===null?'—':fmt(r.value,2)]){let td=document.createElement('td');td.textContent=t;tr.append(td);}let td=document.createElement('td'),b=document.createElement('button');b.type='button';b.className='btn secondary compact';b.textContent='Remove';b.setAttribute('aria-label','Remove '+r.shape+' line '+(i+1));b.onclick=()=>{bom.splice(i,1);renderBOM();};td.append(b);tr.append(td);$('bomRows').append(tr);}
- $('bomCount').textContent=totals.count+' lines · '+totals.pieces+' pieces';$('bomTotal').textContent=fmt(totals.kg)+' kg';$('bomValue').textContent=totals.priced?fmt(totals.value,2)+' ('+totals.priced+' priced lines; same currency assumed)':'No priced lines';$('bomEmpty').hidden=bom.length>0;$('export').disabled=!bom.length;$('clearBOM').disabled=!bom.length;}
-$('addBOM').onclick=()=>{calculate();if(!last)return;bom.push({shape:last.shape,dimensions:last.dimensions,density:last.density,pieces:last.pieces,kg:last.total,value:last.value});renderBOM();$('bomStatus').textContent='Line added.';};
+function renderBOM(){
+ const totals=M.bomTotals(bom),grouped=$('groupBOM').checked;
+ const rows=grouped?M.bomGroups(bom):bom;
+ $('bomColumn').textContent=grouped?'Material':'Dimensions';
+ $('groupHint').hidden=!grouped;
+ $('bomRows').replaceChildren();
+ rows.forEach((r,i)=>{
+   const tr=document.createElement('tr');
+   let value=r.value===null?'—':fmt(r.value,2);
+   if(grouped){
+     if(!r.priced)value='—';
+     else if(r.priced<r.count)value+=' ('+r.priced+'/'+r.count+' lines priced)';
+   }
+   const cells=[r.shape,grouped?r.material:r.dimensions,grouped?String(r.density):fmt(r.density,2),String(r.pieces),fmt(r.kg),value];
+   for(const text of cells){
+     const td=document.createElement('td');td.textContent=text;tr.append(td);
+   }
+   const action=document.createElement('td');
+   if(!grouped){
+     const b=document.createElement('button');
+     b.type='button';b.className='btn secondary compact';b.textContent='Remove';
+     b.setAttribute('aria-label','Remove '+r.shape+' line '+(i+1));
+     b.onclick=()=>{bom.splice(i,1);renderBOM();};
+     action.append(b);
+   }
+   tr.append(action);$('bomRows').append(tr);
+ });
+ $('bomCount').textContent=totals.count+' lines · '+totals.pieces+' pieces';
+ $('bomTotal').textContent=(grouped?'Grand total · ':'')+fmt(totals.kg)+' kg';
+ const coverage=grouped?totals.priced+'/'+totals.count+' lines priced, ':totals.priced+' priced lines; ';
+ $('bomValue').textContent=totals.priced?fmt(totals.value,2)+' ('+coverage+'same currency assumed)':'No priced lines';
+ $('bomEmpty').hidden=bom.length>0;
+ $('export').disabled=!bom.length;$('clearBOM').disabled=!bom.length;
+}
+$('groupBOM').onchange=renderBOM;
+$('addBOM').onclick=()=>{calculate();if(!last)return;bom.push({material:M.materials[$('material').value]?.name,shape:last.shape,dimensions:last.dimensions,density:last.density,pieces:last.pieces,kg:last.total,value:last.value});renderBOM();$('bomStatus').textContent='Line added.';};
 $('clearBOM').onclick=()=>{bom=[];renderBOM();$('bomStatus').textContent='List cleared.';};
 $('export').onclick=()=>{const blob=new Blob([M.bomCSV(bom)],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);let a=document.createElement('a');a.href=url;a.download='openmetalcalc-bom.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 render();materialChange();renderBOM();
