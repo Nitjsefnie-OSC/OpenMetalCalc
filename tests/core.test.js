@@ -117,16 +117,34 @@ test('BOM groups distinguish custom densities before display rounding',()=>{
 test('a saved list comes back unchanged',()=>{
   const rows=[
     {shape:'Pipe / tube',dimensions:'Outside diameter (mm): 60.32; <b>"x"</b>',density:7.9,pieces:4,kg:0.1+0.2,value:0},
-    {shape:'Plate / flat stock',dimensions:'',density:8,pieces:1e21,kg:1e-7,value:null}
+    {shape:'Plate / flat stock',dimensions:'',density:8,pieces:2**50,kg:1e-7,value:null},
+    {material:'Carbon steel (typical)',code:'PL-01',notes:'<i>first</i>\nsecond',shape:'Plate',dimensions:'',density:7.85,pieces:1,kg:1,value:2}
   ];
   a.deepEqual(m.bomFromJSON(m.bomToJSON(rows)),rows);
+  a.deepEqual(m.bomGroups(m.bomFromJSON(m.bomToJSON(rows))),m.bomGroups(rows));
   a.deepEqual(m.bomFromJSON(m.bomToJSON([])),[]);
+});
+test('a saved list has limits, and a list beyond them is not saved either',()=>{
+  const line={shape:'Bar',dimensions:'',density:7.9,pieces:1,kg:1,value:1};
+  const rejects=(rows,why)=>{
+    a.throws(()=>m.bomFromJSON(JSON.stringify({version:1,rows})),why);
+    a.throws(()=>m.bomToJSON(rows),why);
+  };
+  rejects([line,{...line,pieces:1e100}],/^Error: Line 2 pieces/);
+  rejects([line,{...line,pieces:2**53}],/^Error: Line 2 pieces/);
+  rejects([line,{...line,pieces:2**53-1}],/^Error: The totals /);
+  rejects([{...line,kg:1e308},{...line,kg:1e308}],/^Error: The totals /);
+  rejects([{...line,value:1e308},{...line,value:1e308}],/^Error: The totals /);
+  const full=Array(1000).fill(line);
+  a.equal(m.bomFromJSON(m.bomToJSON(full)).length,1000);
+  rejects([...full,line],/^Error: The list has more than 1000 lines/);
+  rejects([{...line,dimensions:'x'.repeat(1e6)}],/^Error: The list is longer than /);
 });
 test('a saved list with one bad line is rejected whole',()=>{
   const good={shape:'Bar',dimensions:'',density:7.9,pieces:1,kg:1,value:null};
   const save=row=>JSON.stringify({version:1,rows:[good,row]});
   a.equal(m.bomFromJSON(save(good)).length,2);
-  for(const bad of [{shape:1},{dimensions:null},{density:0},{density:'7.9'},{pieces:1.5},{pieces:0},{kg:-1},{kg:null},{value:-1},{value:'5'},{value:undefined}])
+  for(const bad of [{shape:1},{dimensions:null},{density:0},{density:'7.9'},{pieces:1.5},{pieces:0},{kg:-1},{kg:null},{value:-1},{value:'5'},{value:undefined},{material:1},{code:null},{notes:{}}])
     a.throws(()=>m.bomFromJSON(save({...good,...bad})),/^Error: Line 2 /,JSON.stringify(bad));
   for(const row of [null,3,[],'x'])a.throws(()=>m.bomFromJSON(save(row)),/^Error: Line 2 /);
   for(const text of ['','{','null','[]','{"version":1}','{"version":2,"rows":[]}'])a.throws(()=>m.bomFromJSON(text),/^Error: The saved list /);

@@ -44,7 +44,9 @@ All geometric dimensions use mm except per-piece length (m). Density is in g/cmÂ
 
 The list is gone when the page is closed or reloaded, unless **Keep this list in this browser** is ticked. The page then saves every change in the browser's local storage; nothing is sent anywhere. On the next visit, choose **Restore saved list** or **Delete saved list**. Restoring puts the saved lines before any lines you've already added. Clearing the box deletes the saved list too.
 
-Anyone who uses the same browser profile can see a saved list. A browser may also delete it, for example when site data is cleared or a private window is closed, so export a CSV for your records. When the list is open in two tabs, only the tab that changed it last goes on saving.
+Anyone who uses the same browser profile can see a saved list. A browser may also delete it, for example when site data is cleared or a private window is closed, so export a CSV for your records. When the list is open in two tabs, only the tab that changed it last goes on saving. The other one saves again once you tick the box or restore the list there.
+
+A saved list has at most 1000 lines and 1,000,000 characters, and its totals must be numbers the browser can hold. A list beyond that is not saved, and the page says so.
 
 ### Perforated sheet
 

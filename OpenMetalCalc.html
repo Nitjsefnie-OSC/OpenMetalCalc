@@ -257,22 +257,37 @@
   }
   function csvCell(value){const s=String(value??'');const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';}
   function bomCSV(rows){bomTotals(rows);const header=['shape','dimensions','density_g_cm3','pieces','theoretical_mass_kg','estimated_value'];return [header.map(csvCell).join(','),...rows.map(r=>[r.shape,r.dimensions,r.density,r.pieces,Number(r.kg).toFixed(6),r.value===null||r.value===undefined?'':Number(r.value).toFixed(2)].map(csvCell).join(','))].join('\r\n')+'\r\n';}
+  // Saving checks the list with the reader, so that a list is never saved that could not be restored.
   function bomToJSON(rows){
-    return JSON.stringify({version:1,rows:rows.map(({shape,dimensions,density,pieces,kg,value})=>({shape,dimensions,density,pieces,kg,value}))});
+    const text=JSON.stringify({version:1,rows:rows.map(({material,code,notes,shape,dimensions,density,pieces,kg,value})=>({material,code,notes,shape,dimensions,density,pieces,kg,value}))});
+    bomFromJSON(text);
+    return text;
   }
   function bomFromJSON(text){
+    if(text?.length>1e6)throw new Error('The list is longer than 1,000,000 characters.');
     let data;
     try{data=JSON.parse(text);}catch(e){throw new Error('The saved list is not valid JSON.');}
     if(data?.version!==1||!Array.isArray(data.rows))throw new Error('The saved list has an unknown format.');
-    return data.rows.map((row,i)=>{
+    if(data.rows.length>1000)throw new Error('The list has more than 1000 lines.');
+    const rows=data.rows.map((row,i)=>{
       const line='Line '+(i+1)+' ';
       const {shape,dimensions,density,pieces,kg,value}=row??{};
       if(typeof shape!=='string'||typeof dimensions!=='string')throw new Error(line+'shape and dimensions must be text.');
       if([density,pieces,kg].some(n=>typeof n!=='number')||(value!==null&&typeof value!=='number'))throw new Error(line+'values must be numbers.');
       num(density,line+'density');integer(pieces,line+'pieces');num(kg,line+'mass');
+      if(!Number.isSafeInteger(pieces))throw new Error(line+'pieces is too large.');
       if(value!==null)num(value,line+'value',0,true);
-      return {shape,dimensions,density,pieces,kg,value};
+      const saved={shape,dimensions,density,pieces,kg,value};
+      for(const key of ['material','code','notes']){
+        if(row[key]===undefined)continue;
+        if(typeof row[key]!=='string')throw new Error(line+key+' must be text.');
+        saved[key]=row[key];
+      }
+      return saved;
     });
+    const totals=bomTotals(rows);
+    if(!Number.isSafeInteger(totals.pieces)||!Number.isFinite(totals.kg)||!Number.isFinite(totals.value))throw new Error('The totals of the list are too large.');
+    return rows;
   }
   return {tubeClearance,materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,perforatedPlate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomGroups,bomCSV,bomToJSON,bomFromJSON,integer,num};
 });
@@ -443,10 +458,18 @@ function showSaved(message,{pending=false,readable=false}={}){
 }
 function saveBOM(){
   if(!saving)return;
-  try{localStorage.setItem(savedKey,M.bomToJSON(bom));}
+  let text;
+  try{text=M.bomToJSON(bom);}
+  catch(e){saving=false;showSaved('The list was not saved. '+e.message+' Export it as CSV to keep it.');return;}
+  try{localStorage.setItem(savedKey,text);}
   catch(e){saving=false;showSaved('This browser could not save the list. Export it as CSV to keep it.');}
 }
-function checkSaved(message=''){
+function deleteSaved(){
+  try{localStorage.removeItem(savedKey);return true;}
+  catch(e){$('keepStatus').textContent='This browser could not delete the saved list. It may still be there.';return false;}
+}
+// Only the start of a visit may turn saving on from what is stored. Later calls always leave it off.
+function checkSaved(message='',starting=false){
   saving=false;
   let text;
   try{text=localStorage.getItem(savedKey);}
@@ -455,22 +478,29 @@ function checkSaved(message=''){
   try{
     const count=M.bomFromJSON(text).length;
     // An empty saved list only records the choice to keep it.
-    if(!count){saving=!bom.length;showSaved(message);return;}
+    if(!count){saving=starting;showSaved(message);return;}
     showSaved(message+'A list with '+count+(count===1?' line':' lines')+' is saved in this browser.',{pending:true,readable:true});
   }catch(e){showSaved(message+'The list saved in this browser cannot be restored. '+e.message,{pending:true});}
 }
 $('keepBOM').onchange=()=>{
   saving=$('keepBOM').checked;
   if(saving){showSaved('Changes to the list are saved in this browser.');saveBOM();return;}
-  localStorage.removeItem(savedKey);showSaved('The saved list is deleted.');
+  if(deleteSaved())showSaved('The saved list is deleted.');
+  else{showSaved($('keepStatus').textContent,{pending:true});$('deleteSaved').focus();}
 };
 $('restoreBOM').onclick=()=>{
-  try{bom=M.bomFromJSON(localStorage.getItem(savedKey)).concat(bom);}catch(e){checkSaved();return;}
-  saving=true;showSaved('List restored. Changes to it are saved in this browser.');renderBOM();$('keepBOM').focus();
+  let rows;
+  try{rows=M.bomFromJSON(localStorage.getItem(savedKey)).concat(bom);}catch(e){checkSaved();return;}
+  try{M.bomToJSON(rows);}catch(e){checkSaved('The saved list was not added to the current one. '+e.message+' ');return;}
+  bom=rows;saving=true;showSaved('List restored. Changes to it are saved in this browser.');renderBOM();$('keepBOM').focus();
 };
-$('deleteSaved').onclick=()=>{localStorage.removeItem(savedKey);checkSaved('The saved list is deleted.');$('keepBOM').focus();};
-addEventListener('storage',e=>{if(e.key===savedKey||e.key===null)checkSaved(saving?'Another tab changed the saved list, so this tab stopped saving. ':'');});
-render();materialChange();renderBOM();checkSaved();
+$('deleteSaved').onclick=()=>{if(!deleteSaved())return;checkSaved('The saved list is deleted.');$('keepBOM').focus();};
+const paused='Another tab changed the saved list, so this tab stopped saving. ';
+addEventListener('storage',e=>{
+  if(e.key!==savedKey&&e.key!==null)return;
+  checkSaved(saving||$('keepStatus').textContent.startsWith(paused)?paused:'');
+});
+render();materialChange();renderBOM();checkSaved('',true);
 
 function showTubeClearance(){
  try{

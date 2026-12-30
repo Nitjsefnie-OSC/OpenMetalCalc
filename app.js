@@ -165,10 +165,18 @@ function showSaved(message,{pending=false,readable=false}={}){
 }
 function saveBOM(){
   if(!saving)return;
-  try{localStorage.setItem(savedKey,M.bomToJSON(bom));}
+  let text;
+  try{text=M.bomToJSON(bom);}
+  catch(e){saving=false;showSaved('The list was not saved. '+e.message+' Export it as CSV to keep it.');return;}
+  try{localStorage.setItem(savedKey,text);}
   catch(e){saving=false;showSaved('This browser could not save the list. Export it as CSV to keep it.');}
 }
-function checkSaved(message=''){
+function deleteSaved(){
+  try{localStorage.removeItem(savedKey);return true;}
+  catch(e){$('keepStatus').textContent='This browser could not delete the saved list. It may still be there.';return false;}
+}
+// Only the start of a visit may turn saving on from what is stored. Later calls always leave it off.
+function checkSaved(message='',starting=false){
   saving=false;
   let text;
   try{text=localStorage.getItem(savedKey);}
@@ -177,22 +185,29 @@ function checkSaved(message=''){
   try{
     const count=M.bomFromJSON(text).length;
     // An empty saved list only records the choice to keep it.
-    if(!count){saving=!bom.length;showSaved(message);return;}
+    if(!count){saving=starting;showSaved(message);return;}
     showSaved(message+'A list with '+count+(count===1?' line':' lines')+' is saved in this browser.',{pending:true,readable:true});
   }catch(e){showSaved(message+'The list saved in this browser cannot be restored. '+e.message,{pending:true});}
 }
 $('keepBOM').onchange=()=>{
   saving=$('keepBOM').checked;
   if(saving){showSaved('Changes to the list are saved in this browser.');saveBOM();return;}
-  localStorage.removeItem(savedKey);showSaved('The saved list is deleted.');
+  if(deleteSaved())showSaved('The saved list is deleted.');
+  else{showSaved($('keepStatus').textContent,{pending:true});$('deleteSaved').focus();}
 };
 $('restoreBOM').onclick=()=>{
-  try{bom=M.bomFromJSON(localStorage.getItem(savedKey)).concat(bom);}catch(e){checkSaved();return;}
-  saving=true;showSaved('List restored. Changes to it are saved in this browser.');renderBOM();$('keepBOM').focus();
+  let rows;
+  try{rows=M.bomFromJSON(localStorage.getItem(savedKey)).concat(bom);}catch(e){checkSaved();return;}
+  try{M.bomToJSON(rows);}catch(e){checkSaved('The saved list was not added to the current one. '+e.message+' ');return;}
+  bom=rows;saving=true;showSaved('List restored. Changes to it are saved in this browser.');renderBOM();$('keepBOM').focus();
 };
-$('deleteSaved').onclick=()=>{localStorage.removeItem(savedKey);checkSaved('The saved list is deleted.');$('keepBOM').focus();};
-addEventListener('storage',e=>{if(e.key===savedKey||e.key===null)checkSaved(saving?'Another tab changed the saved list, so this tab stopped saving. ':'');});
-render();materialChange();renderBOM();checkSaved();
+$('deleteSaved').onclick=()=>{if(!deleteSaved())return;checkSaved('The saved list is deleted.');$('keepBOM').focus();};
+const paused='Another tab changed the saved list, so this tab stopped saving. ';
+addEventListener('storage',e=>{
+  if(e.key!==savedKey&&e.key!==null)return;
+  checkSaved(saving||$('keepStatus').textContent.startsWith(paused)?paused:'');
+});
+render();materialChange();renderBOM();checkSaved('',true);
 
 function showTubeClearance(){
  try{

@@ -252,6 +252,46 @@ async function checkSavedList(browser){
       await status.filter({hasText:'Another tab'}).waitFor();
       await add();
       assert.equal(JSON.parse(await saved()).rows.length,4);
+
+      // Not even an empty list from the other tab lets this one save again unasked.
+      const empty='{"version":1,"rows":[]}',changed=()=>status.evaluate(e=>{e.textContent='waiting';});
+      await p.locator('#clearBOM').click();
+      await changed();
+      await other.locator('#clearBOM').click();
+      await p.waitForFunction(()=>document.querySelector('#keepStatus').textContent!=='waiting');
+      assert.equal(await keep.isChecked(),false,filename+' stays paused after another tab empties the list');
+      await add();
+      assert.equal(await saved(),empty);
+      await keep.check();
+      await p.locator('#clearBOM').click();
+      await changed();
+      await other.evaluate(()=>{localStorage.removeItem('openmetalcalc.bom');localStorage.setItem('openmetalcalc.bom','{"version":1,"rows":[]}');});
+      await status.filter({hasText:'Another tab'}).waitFor();
+      assert.equal(await keep.isChecked(),false,filename+' pauses for an empty list too');
+      await add();
+      assert.equal(await saved(),empty);
+
+      // The saved material decides the group of a restored line.
+      await keep.check();
+      await p.locator('#clearBOM').click();
+      await p.locator('#material').selectOption({label:'Carbon steel (typical)'});
+      await add();
+      await p.reload();
+      await restore.click();
+      await p.locator('#groupBOM').check();
+      assert.equal(await rows.locator('td:nth-child(2)').innerText(),'Carbon steel (typical)');
+      await p.locator('#groupBOM').uncheck();
+
+      // Lines that fit alone but not together leave the current list and the saved one alone.
+      const large=pieces=>JSON.stringify({version:1,rows:[{shape:'Bar',dimensions:'',density:1,pieces,kg:1,value:null}]});
+      await p.evaluate(value=>localStorage.setItem('openmetalcalc.bom',value),large(Number.MAX_SAFE_INTEGER));
+      await p.reload();
+      await add();
+      await restore.click();
+      assert.match(await status.innerText(),/totals/);
+      assert.equal(await rows.count(),1);
+      assert.equal(await saved(),large(Number.MAX_SAFE_INTEGER));
+      assert.equal(await restore.isVisible(),true);
       await other.close();
 
       await p.reload();
@@ -287,6 +327,29 @@ async function checkSavedList(browser){
       assert.match(await full.locator('#keepStatus').innerText(),/could not save/);
       assert.equal(await full.locator('#keepBOM').isChecked(),false);
       await full.close();
+
+      // A copy that cannot be deleted is not reported as gone.
+      const stuck=await context.newPage();
+      await stuck.addInitScript(()=>{Storage.prototype.removeItem=()=>{throw new DOMException('blocked','SecurityError');};});
+      await stuck.goto(url);
+      await stuck.locator('#keepBOM').check();
+      await stuck.locator('#addBOM').click();
+      await stuck.locator('#keepBOM').click();
+      const failed=async()=>{
+        assert.match(await stuck.locator('#keepStatus').innerText(),/could not delete the saved list/);
+        assert.equal(await stuck.locator('#deleteSaved').isVisible(),true);
+        assert.equal(JSON.parse(await stuck.evaluate(()=>localStorage.getItem('openmetalcalc.bom'))).rows.length,1);
+      };
+      await failed();
+      await stuck.locator('#addBOM').click();
+      await stuck.locator('#deleteSaved').click();
+      await failed();
+      await stuck.reload();
+      await stuck.locator('#deleteSaved').click();
+      await failed();
+      assert.equal(await stuck.locator('#restoreBOM').isVisible(),true);
+      await stuck.evaluate(()=>localStorage.clear());
+      await stuck.close();
 
       const blocked=await context.newPage();
       await blocked.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError');}}));
