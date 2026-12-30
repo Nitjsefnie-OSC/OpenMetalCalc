@@ -2,6 +2,10 @@
 
 An independent, offline metal-mass calculator for engineering students, fabricators and estimators. No accounts, telemetry, network requests or proprietary business datasets are required.
 
+## Developer demo
+
+[Watch the 57-second walkthrough](https://jayeshpatl.github.io/OpenMetalCalc/#developer-demo) and explore [open contribution opportunities](https://github.com/jayeshpatl/OpenMetalCalc/issues). The walkthrough is optional and may require internet access when using the standalone offline file.
+
 ## Quick start
 
 Open `index.html` in a browser (keep core.js and app.js next to it), or generate the portable single-file application:
@@ -17,20 +21,31 @@ const m = require('./core.js');
 console.log(m.pipe(60.32, 3.91, 7.9).kgPerM);
 ```
 
+For a complete example with a material list and CSV export, see the [worked workshop estimate](docs/workshop-estimate.md).
+
 ## Included
 
 - Ideal tube nesting clearance in mm, including diametral/radial clearance and interference; no fit certification.
 - Circular pipes and tubes: custom dimensions or limited nominal stainless pipe size/schedule lookup.
 - Square/rectangular hollow sections: ideal sharp-corner model.
 - Flat flange rings and discs: simple circular through bolt holes with geometry checks.
-- Solid round and hex bars, plates, ideal pipe bends and straight concentric reducer shells.
-- Mass-to-length, mm-to-inch and kg-to-lb conversion.
+- Solid round, square, rectangular and hex bars; custom plates (width, length, thickness); ideal pipe bends and straight concentric reducer shells.
+- Product-family navigation: pipes/tubes, butt-weld fittings, forged fittings, flanges, plates/sheets and rods/bars. Planned subtypes are explicitly labelled and are not selectable calculators.
+- Mass-to-length, available mass to whole pieces and remainder, mm-to-inch and kg-to-lb conversion.
 - Session-only material/BOM list with CSV export and formula-injection protection for text cells.
 - Typical editable density inputs, piece quantity and optional price per kg.
 
 ## Calculations and limits
 
 All geometric dimensions use mm except per-piece length (m). Density is in g/cm³. Cross-sectional area × density / 1000 gives kg/m; volume in mm³ × density / 1,000,000 gives kg. Pipe area = πt(D−t). Actual weight differs due to dimensional tolerances, welds, corner radii, temperature, density and machining. Reference dimensions are limited nominal estimates, not a replacement for a current verified standard or supplier drawing. Flat flange excludes hubs, raised faces and complex reliefs. Bend uses constant circular section swept along a circular centerline. Reducer is a straight frustum model with constant radial wall, not a formed fitting model. BOM values assume all priced lines use the same currency and are not tax/discount calculations. This is **not** a pressure design tool, certification tool, or standards compliance checker.
+
+### Rectangular blank yield
+
+In **Plate / flat stock**, enter the stock dimensions, then the blank dimensions and the spacing or kerf in mm. Results are per plate. The material list, price and total weight still describe the uncut stock.
+
+Each row needs one fewer gap than blanks. Divide (stock width + gap) by (blank width + gap) and round down. Repeat along the length, then multiply. Allowing rotation compares two complete grids and keeps the orientation entered on a tie. The estimate excludes edge trim, mixed orientations and irregular nesting.
+
+For example, a 1000 × 2000 mm plate fits 12 blanks of 400 × 300 mm at zero spacing, or 15 on a rotated 3 × 5 grid. Subtracting those blanks leaves 200,000 mm², equivalent to 7.9 kg at 5 mm thickness and 7.90 g/cm³. Leftover area includes any material lost to the kerf.
 
 ## Reference provenance
 

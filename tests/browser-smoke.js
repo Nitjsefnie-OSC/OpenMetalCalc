@@ -4,6 +4,134 @@ const {pathToFileURL}=require('node:url');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 
+async function checkTubeClearance(browser){
+  for(const filename of ['index.html','OpenMetalCalc.html']){
+    const p=await browser.newPage({viewport:{width:375,height:812}});
+    try{
+      const errors=[];p.on('pageerror',e=>errors.push(e.message));
+      await p.goto(pathToFileURL(path.resolve(__dirname,'..',filename)).href);
+      const result=p.locator('#tubeFitResult');
+      await p.locator('#tubeOuter').fill('60');
+      await p.locator('#tubeWall').fill('3');
+      for(const [inner,expected] of [['52',/Positive clearance/],['54',/Zero clearance/],['55',/Interference/]]){
+        await p.locator('#tubeInner').fill(inner);
+        await p.locator('#tubeFitForm').getByRole('button',{name:'Check clearance'}).click();
+        assert.match(await result.innerText(),expected,filename+' '+inner);
+      }
+      await p.locator('#tubeWall').fill('30');
+      assert.match(await result.innerText(),/wall|bore|diameter/i,filename+' invalid wall');
+      assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      assert.deepEqual(errors,[]);
+    }finally{await p.close();}
+  }
+}
+
+// Check native form validity as well as the calculator and BOM paths, since
+// live input updates alone can conceal a blocked Calculate submission.
+async function checkPieces(browser){
+  const valid=[1,2,10,100], invalid=['0','-1','1.5',''];
+  const formatted=kg=>kg.toLocaleString('en-IN',{maximumFractionDigits:3,minimumFractionDigits:3});
+  const viewports=[
+    {viewport:{width:1440,height:1000}},
+    {viewport:{width:375,height:812},isMobile:true,hasTouch:true}
+  ];
+  for(const filename of ['index.html','OpenMetalCalc.html']){
+    for(const options of viewports){
+      const p=await browser.newPage(options);
+      try{
+        const errors=[];p.on('pageerror',e=>errors.push(e.message));
+        await p.goto(pathToFileURL(path.resolve(__dirname,'..',filename)).href);
+        await p.evaluate(()=>{
+          window.calcSubmissions=0;
+          document.querySelector('#calc').addEventListener('submit',()=>window.calcSubmissions++);
+        });
+        const tabs=await p.getByRole('tab').allTextContents();
+        assert.equal(tabs.length,10);
+        assert.deepEqual(await p.locator('#tabs .product-name').allTextContents(),['Pipes / tubes','Butt-weld fittings','Forged fittings','Flanges','Plates / sheets','Rods / bars']);
+        assert.equal(await p.getByRole('group',{name:'Forged fittings'}).getByRole('tab').count(),0);
+        assert.match(await p.getByRole('group',{name:'Flanges'}).innerText(),/WNRF, BLRF, SORF/);
+        assert.doesNotMatch(await p.locator('#tabs').innerText(),/tongue|groove/i);
+        await p.getByRole('tab',{name:'Square bar',exact:true}).click();
+        assert.equal(await p.locator('#mainValue').innerText(),'19.750 kg');
+        await p.getByRole('tab',{name:'Rectangular bar',exact:true}).click();
+        assert.equal(await p.locator('#mainValue').innerText(),'9.875 kg');
+        for(const name of tabs){
+          await p.getByRole('tab',{name,exact:true}).click();
+          const pieces=p.locator('#f_pieces');
+          const calculate=p.getByRole('button',{name:'Calculate',exact:true});
+          const add=p.getByRole('button',{name:'Add to list'});
+          const context=filename+' '+options.viewport.width+' '+name;
+          const massPerPiece=await p.evaluate(()=>last.total);
+          assert.ok(massPerPiece>0,context+' default mass');
+          let count=0;
+          for(const quantity of valid){
+            await pieces.fill(String(quantity));
+            assert.equal(await pieces.evaluate(el=>el.validity.stepMismatch),false,context+' step mismatch at '+quantity);
+            assert.equal(await p.locator('#calc').evaluate(el=>el.checkValidity()),true,context+' form validity at '+quantity);
+            const before=await p.evaluate(()=>window.calcSubmissions);
+            await calculate.click();
+            assert.equal(await p.evaluate(()=>window.calcSubmissions),before+1,context+' Calculate submits');
+            const expected=formatted(massPerPiece*quantity);
+            assert.equal(await p.locator('#mainValue').innerText(),expected+' kg',context+' calculated total');
+            await add.click();
+            ++count;
+            const row=p.locator('#bomRows tr').last().locator('td');
+            assert.equal(await p.locator('#bomRows tr').count(),count);
+            assert.equal(await row.nth(3).innerText(),String(quantity),context+' list quantity');
+            assert.equal(await row.nth(4).innerText(),expected,context+' list mass');
+          }
+          assert.equal(await p.locator('#bomCount').innerText(),'4 lines · 113 pieces');
+          assert.equal(await p.locator('#bomTotal').innerText(),formatted(massPerPiece*113)+' kg');
+          for(const quantity of invalid){
+            await pieces.fill(quantity);
+            assert.equal(await pieces.evaluate(el=>el.checkValidity()),false,context+' invalid quantity '+JSON.stringify(quantity));
+            const before=await p.evaluate(()=>window.calcSubmissions);
+            await calculate.click();
+            assert.equal(await p.evaluate(()=>window.calcSubmissions),before,context+' invalid submit blocked');
+            assert.equal(await p.locator('#mainValue').innerText(),'—');
+            await add.click();
+            assert.equal(await p.locator('#bomRows tr').count(),count,context+' invalid list insertion blocked');
+          }
+          await p.getByRole('button',{name:'Clear list'}).click();
+        }
+        // Other numeric fields retain decimal support; bolt holes retain zero.
+        await p.getByRole('tab',{name:'Plate / flat stock'}).click();
+        await p.locator('#f_w').fill('1234');
+        await p.locator('#f_l').fill('876');
+        await p.locator('#f_t').fill('4.5');
+        const customPlateMass=1234*876*4.5*7.9/1e6;
+        assert.equal(await p.locator('#mainValue').innerText(),formatted(customPlateMass)+' kg');
+        await p.locator('#reset').click();
+        const grid=p.locator('#cutResult');
+        assert.match(await grid.innerText(),/12 blanks/);
+        await p.locator('#cutRotation').selectOption('allow');
+        assert.match(await grid.innerText(),/15 blanks.*90°/);
+        assert.match(await grid.innerText(),/7\.900 kg/);
+        await p.locator('#cutGap').fill('-1');
+        assert.doesNotMatch(await grid.innerText(),/blanks/);
+        assert.match(await grid.innerText(),/non-negative/);
+        assert.equal(await p.locator('#mainValue').innerText(),'79.000 kg');
+        assert.equal(await p.locator('#calc').evaluate(el=>el.checkValidity()),true);
+        await p.locator('#cutGap').fill('0');
+        await p.locator('#f_w').fill('200');
+        assert.match(await grid.innerText(),/0 blanks/);
+        await p.locator('#reset').click();
+        assert.match(await grid.innerText(),/12 blanks/);
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+        await p.locator('#f_w').fill('10.5');
+        await p.locator('#density').fill('7.95');
+        assert.equal(await p.locator('#calc').evaluate(el=>el.checkValidity()),true);
+        await p.getByRole('tab',{name:'Ring / flat flange'}).click();
+        assert.equal(await grid.isVisible(),false);
+        await p.locator('#f_n').fill('0');
+        assert.equal(await p.locator('#f_n').evaluate(el=>el.checkValidity()),true);
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+        assert.deepEqual(errors,[]);
+      }finally{await p.close();}
+    }
+  }
+}
+
 (async()=>{
   const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
   try{
@@ -39,6 +167,17 @@ const assert=require('node:assert/strict');
     await p.setViewportSize({width:375,height:812});
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     assert.deepEqual(errors,[]);
-    console.log('Browser smoke tests passed.');
+    await p.getByRole('tab',{name:'Plate / flat stock',exact:true}).click();
+    await p.locator('#f_w').fill('1250');await p.locator('#f_l').fill('2500');await p.locator('#f_t').fill('6');await p.locator('#material').selectOption('1');
+    await p.locator('#availableMass').fill('320');
+    assert.equal(await p.locator('#pieceCount').innerText(),'2 pieces');
+    assert.equal(await p.locator('#pieceRemainder').innerText(),'20.000 kg remaining');
+    await p.locator('#f_pieces').fill('4');assert.equal(await p.locator('#pieceCount').innerText(),'2 pieces');
+    await p.locator('#density').fill('0');assert.equal(await p.locator('#pieceCount').innerText(),'—');
+    assert.equal(await p.locator('#developer-demo video source').getAttribute('src'),'media/developer-demo.mp4');
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await checkPieces(browser);
+    await checkTubeClearance(browser);
+    console.log('Browser smoke tests passed (including Pieces on all shapes, both builds and viewports).');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
