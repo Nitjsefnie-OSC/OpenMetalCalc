@@ -148,6 +148,21 @@
   function bend(od,t,r,angle,density){const p=pipe(od,t,density);r=num(r,'Centerline radius');angle=num(angle,'Angle');if(r<=Number(od)/2)throw new Error('Centerline radius must exceed half the outside diameter.');if(angle>360)throw new Error('Angle cannot exceed 360 degrees.');const arcLength=angle*Math.PI/180*r/1000;return {kg:p.kgPerM*arcLength,arcLength,area:p.area};}
   function reducer(large,small,t,height,density){large=num(large,'Large outside diameter');small=num(small,'Small outside diameter');t=num(t,'Radial wall');height=num(height,'Axial height');density=num(density,'Density');if(small>large)throw new Error('Small end cannot exceed large end.');if(2*t>=small)throw new Error('Radial wall must be less than half the small end diameter.');const frustum=(a,b)=>Math.PI*height*(a*a+a*b+b*b)/12;return {kg:(frustum(large,small)-frustum(large-2*t,small-2*t))*density/1e6};}
   function plate(w,l,t,density){w=num(w,'Width');l=num(l,'Length');t=num(t,'Thickness');density=num(density,'Density');return {kg:w*l*t*density/1e6};}
+  function perforatedPlate(w,l,t,density,n,hole){
+    w=num(w,'Width');l=num(l,'Length');t=num(t,'Thickness');density=num(density,'Density');
+    n=integer(n,'Hole count',true);
+    if(!Number.isSafeInteger(n))throw new Error('Hole count is outside the supported range.');
+    hole=num(hole,'Hole diameter',0,n===0);
+    if(hole>Math.min(w,l))throw new Error('Hole diameter cannot exceed either side of the sheet.');
+    // All areas and masses are per sheet. Placement is unknown without a hole pattern.
+    const area=w*l,removed=n*Math.PI*(hole/2)**2;
+    if(removed>=area)throw new Error('Hole area must be smaller than the sheet area.');
+    const grossKg=area*t*density/1e6,removedKg=removed*t*density/1e6;
+    const kg=(area-removed)*t*density/1e6,openPercent=removed/area*100;
+    if(![grossKg,removedKg,kg,openPercent].every(Number.isFinite)||kg<=0||(n>0&&removedKg===0))
+      throw new Error('Sheet dimensions are outside the supported range.');
+    return {grossKg,removedKg,kg,openPercent};
+  }
   function plateYield(w,l,blankW,blankL,gap=0,allowRotation=false){
     w=num(w,'Stock width');l=num(l,'Stock length');
     blankW=num(blankW,'Blank width');blankL=num(blankL,'Blank length');
@@ -197,7 +212,7 @@
   function bomTotals(rows){if(!Array.isArray(rows))throw new Error('BOM must be an array.');return rows.reduce((acc,r)=>({count:acc.count+1,pieces:acc.pieces+integer(r.pieces,'Pieces'),kg:acc.kg+num(r.kg,'Line mass'),value:acc.value+(r.value===null||r.value===undefined?0:num(r.value,'Line value',0,true)),priced:acc.priced+(r.value===null||r.value===undefined?0:1)}),{count:0,pieces:0,kg:0,value:0,priced:0});}
   function csvCell(value){const s=String(value??'');const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';}
   function bomCSV(rows){bomTotals(rows);const header=['shape','dimensions','density_g_cm3','pieces','theoretical_mass_kg','estimated_value'];return [header.map(csvCell).join(','),...rows.map(r=>[r.shape,r.dimensions,r.density,r.pieces,Number(r.kg).toFixed(6),r.value===null||r.value===undefined?'':Number(r.value).toFixed(2)].map(csvCell).join(','))].join('\r\n')+'\r\n';}
-  return {materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomCSV,integer,num};
+  return {materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,perforatedPlate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomCSV,integer,num};
 });
 </script><script>'use strict';
 const M=OpenMetal, $=id=>document.getElementById(id);
@@ -211,6 +226,7 @@ const defs={
  hex:{name:'Hex bar',fields:[['af','Across flats (mm)',30],['length','Length per piece (m)',1],['pieces','Pieces',1]],note:'Regular solid hexagonal section using across-flats dimension.'},
  bend:{name:'Pipe bend',fields:[['od','Outside diameter (mm)',60.32],['t','Wall thickness (mm)',3.91],['radius','Centerline radius (mm)',76.2],['angle','Bend angle (degrees)',90],['pieces','Pieces',1]],note:'Ideal constant circular cross-section along a circular centerline, without tangents or forming variation.'},
  reducer:{name:'Conical reducer',fields:[['od','Large outside diameter (mm)',114.3],['small','Small outside diameter (mm)',60.3],['t','Radial wall (mm)',4],['height','Straight axial height (mm)',100],['pieces','Pieces',1]],note:'Ideal straight concentric frustum, constant radial (not normal) thickness; does not model formed fitting ends or transitions.'},
+ perforated:{name:'Perforated sheet',fields:[['w','Width (mm)',1000],['l','Length (mm)',2000],['t','Thickness (mm)',2],['n','Holes per sheet',1000,0],['hole','Hole diameter (mm)',10,0],['pieces','Pieces',1]],note:'Area estimate for equal circular through-holes. Check hole placement, spacing and edge margins separately.'},
  plate:{name:'Plate / flat stock',fields:[['w','Width (mm)',1000],['l','Length (mm)',2000],['t','Thickness (mm)',5],['pieces','Pieces',1]],note:'Uniform solid rectangular plate.'}
 };
 const families=[
@@ -218,7 +234,7 @@ const families=[
  {name:'Butt-weld fittings',shapes:['bend','reducer'],planned:'Tees, caps, eccentric reducers'},
  {name:'Forged fittings',shapes:[],planned:'Elbows, tees, reducers, couplings, unions, plugs and caps'},
  {name:'Flanges',shapes:['flange'],planned:'WNRF, BLRF, SORF, socket-weld and lap-joint'},
- {name:'Plates / sheets',shapes:['plate']},
+ {name:'Plates / sheets',shapes:['plate','perforated']},
  {name:'Rods / bars',shapes:['bar','squareBar','rectBar','hex']}
 ];
 let shape='pipe',last=null,bom=[];
@@ -263,12 +279,19 @@ function calculate(){
   else if(shape==='bend'){result=M.bend(val('od'),val('t'),val('radius'),val('angle'),d);rows.push(['Arc centerline length',fmt(result.arcLength)+' m']);}
   else if(shape==='reducer'){result=M.reducer(val('od'),val('small'),val('t'),val('height'),d);}
   else if(shape==='flange'){result=M.flange(val('od'),val('id'),val('t'),d,val('n'),val('hole'),val('pcd'));rows.push(['Gross mass per piece',fmt(result.grossKg)+' kg'],['Bolt-hole removal',fmt(result.removedKg)+' kg']);}
+  else if(shape==='perforated'){
+    if(!Number.isSafeInteger(quantity))throw new Error('Piece count is outside the supported range.');
+    result=M.perforatedPlate(val('w'),val('l'),val('t'),d,val('n'),val('hole'));
+    if(!Number.isFinite(result.kg*quantity))throw new Error('Total mass is outside the supported range.');
+    rows.push(['Gross mass per sheet',fmt(result.grossKg)+' kg'],['Removed per sheet',fmt(result.removedKg)+' kg'],
+      ['Open area',fmt(result.openPercent)+'%']);
+  }
   else{result=M.plate(val('w'),val('l'),val('t'),d);}
   if(result.kgPerM!==undefined){perM=result.kgPerM;unitsKg=perM*M.num(val('length'),'Length');total=M.mass(val('length'),perM,quantity);rows.push(['Cross-section',fmt(result.area,2)+' mm²'],['Weight per metre',fmt(perM)+' kg/m'],['Total length',fmt(Number(val('length'))*quantity)+' m']);}
   else{unitsKg=result.kg;total=unitsKg*quantity;}
   rows.push(['Weight per piece',fmt(unitsKg)+' kg'],['Quantity',String(quantity)],['Density',fmt(Number(d),2)+' g/cm³']);
   let price=$('rate').value===''?null:total*M.num($('rate').value,'Rate',0,true);if(price!==null)rows.push(['Estimated total value',fmt(price,2)+' (input currency)']);
-  $('mainValue').textContent=fmt(total)+' kg';$('mainLabel').textContent='Total theoretical weight';$('details').replaceChildren();
+  $('mainValue').textContent=fmt(total)+' kg';$('mainLabel').textContent=shape==='perforated'?'Total theoretical net weight':'Total theoretical weight';$('details').replaceChildren();
   rows.forEach(([k,v])=>{let el=document.createElement('div');el.className='detail';let a=document.createElement('span');a.textContent=k;let b=document.createElement('b');b.textContent=v;el.append(a,b);$('details').append(el);});
   $('inverseWrap').hidden=perM===null;last={shape:defs[shape].name,total,rows,perM,pieces:quantity,density:Number(d),value:price,unitsKg,dimensions:defs[shape].fields.filter(([k])=>k!=='pieces').map(([k,label])=>label+': '+val(k)).join('; ')};inverse();updatePiecesFit();
   $('warning').textContent=defs[shape].note+' Theoretical estimate only; verify actual dimensions, density and tolerances before procurement or fabrication. Not for pressure design or certification.';
