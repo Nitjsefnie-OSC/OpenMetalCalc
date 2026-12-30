@@ -42,6 +42,21 @@
   function bend(od,t,r,angle,density){const p=pipe(od,t,density);r=num(r,'Centerline radius');angle=num(angle,'Angle');if(r<=Number(od)/2)throw new Error('Centerline radius must exceed half the outside diameter.');if(angle>360)throw new Error('Angle cannot exceed 360 degrees.');const arcLength=angle*Math.PI/180*r/1000;return {kg:p.kgPerM*arcLength,arcLength,area:p.area};}
   function reducer(large,small,t,height,density){large=num(large,'Large outside diameter');small=num(small,'Small outside diameter');t=num(t,'Radial wall');height=num(height,'Axial height');density=num(density,'Density');if(small>large)throw new Error('Small end cannot exceed large end.');if(2*t>=small)throw new Error('Radial wall must be less than half the small end diameter.');const frustum=(a,b)=>Math.PI*height*(a*a+a*b+b*b)/12;return {kg:(frustum(large,small)-frustum(large-2*t,small-2*t))*density/1e6};}
   function plate(w,l,t,density){w=num(w,'Width');l=num(l,'Length');t=num(t,'Thickness');density=num(density,'Density');return {kg:w*l*t*density/1e6};}
+  function perforatedPlate(w,l,t,density,n,hole){
+    w=num(w,'Width');l=num(l,'Length');t=num(t,'Thickness');density=num(density,'Density');
+    n=integer(n,'Hole count',true);
+    if(!Number.isSafeInteger(n))throw new Error('Hole count is outside the supported range.');
+    hole=num(hole,'Hole diameter',0,n===0);
+    if(hole>Math.min(w,l))throw new Error('Hole diameter cannot exceed either side of the sheet.');
+    // All areas and masses are per sheet. Placement is unknown without a hole pattern.
+    const area=w*l,removed=n*Math.PI*(hole/2)**2;
+    if(removed>=area)throw new Error('Hole area must be smaller than the sheet area.');
+    const grossKg=area*t*density/1e6,removedKg=removed*t*density/1e6;
+    const kg=(area-removed)*t*density/1e6,openPercent=removed/area*100;
+    if(![grossKg,removedKg,kg,openPercent].every(Number.isFinite)||kg<=0||(n>0&&removedKg===0))
+      throw new Error('Sheet dimensions are outside the supported range.');
+    return {grossKg,removedKg,kg,openPercent};
+  }
   function plateYield(w,l,blankW,blankL,gap=0,allowRotation=false){
     w=num(w,'Stock width');l=num(l,'Stock length');
     blankW=num(blankW,'Blank width');blankL=num(blankL,'Blank length');
@@ -91,5 +106,5 @@
   function bomTotals(rows){if(!Array.isArray(rows))throw new Error('BOM must be an array.');return rows.reduce((acc,r)=>({count:acc.count+1,pieces:acc.pieces+integer(r.pieces,'Pieces'),kg:acc.kg+num(r.kg,'Line mass'),value:acc.value+(r.value===null||r.value===undefined?0:num(r.value,'Line value',0,true)),priced:acc.priced+(r.value===null||r.value===undefined?0:1)}),{count:0,pieces:0,kg:0,value:0,priced:0});}
   function csvCell(value){const s=String(value??'');const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';}
   function bomCSV(rows){bomTotals(rows);const header=['shape','dimensions','density_g_cm3','pieces','theoretical_mass_kg','estimated_value'];return [header.map(csvCell).join(','),...rows.map(r=>[r.shape,r.dimensions,r.density,r.pieces,Number(r.kg).toFixed(6),r.value===null||r.value===undefined?'':Number(r.value).toFixed(2)].map(csvCell).join(','))].join('\r\n')+'\r\n';}
-  return {materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomCSV,integer,num};
+  return {materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,perforatedPlate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomCSV,integer,num};
 });

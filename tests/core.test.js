@@ -10,6 +10,38 @@ test('solid square and rectangular bars use full section area',()=>{
   for(const x of [0,-1,'',Infinity]) a.throws(()=>m.solidRectangular(x,25,7.9),/Width/);
 });
 test('plate mass dimensions',()=>near(m.plate(1000,2000,5,7.9).kg,79));
+test('perforated sheet reports gross, removed and net kg per sheet and percent of face',()=>{
+  // 10 cm x 5 cm x 0.2 cm at 8 g/cm³ is 80 g. Four holes remove 0.2π cm³.
+  const r=m.perforatedPlate('100','50','2','8','4','10');
+  near(r.grossKg,0.08);
+  near(r.removedKg,0.00502654824574);
+  near(r.kg,0.07497345175426);
+  near(r.openPercent,6.28318530718);
+  near(m.perforatedPlate(50,100,2,8,4,10).kg,r.kg);
+  near(m.perforatedPlate(100,50,1,4,4,10).openPercent,r.openPercent);
+});
+test('zero holes leave a solid sheet, and the area estimate assumes no layout',()=>{
+  const plain=m.plate(100,50,2,8).kg;
+  a.deepEqual(m.perforatedPlate(100,50,2,8,0,0),{grossKg:plain,removedKg:0,kg:plain,openPercent:0});
+  near(m.perforatedPlate(100,50,2,8,0,10).kg,plain);
+  near(m.perforatedPlate(10,10,1,1,1,10).openPercent,25*Math.PI);
+});
+test('perforated sheet rejects invalid dimensions, hole counts and excessive removed area',()=>{
+  for(const v of [-1,0,'',NaN,Infinity]){
+    for(const k of [0,1,2,3,5]){
+      const args=[100,50,2,8,4,10];args[k]=v;
+      a.throws(()=>m.perforatedPlate(...args));
+    }
+  }
+  for(const n of [-1,1.5,'',null,NaN,Infinity,Number.MAX_SAFE_INTEGER+1])
+    a.throws(()=>m.perforatedPlate(100,50,2,8,n,1e-5),/Hole count/);
+  a.throws(()=>m.perforatedPlate(100,50,2,8,0,-1),/diameter/);
+  a.throws(()=>m.perforatedPlate(100,50,2,8,1,51),/diameter/);
+  a.throws(()=>m.perforatedPlate(50,100,2,8,1,51),/diameter/);
+  a.throws(()=>m.perforatedPlate(10,10,2,8,2,10),/area/);
+  a.throws(()=>m.perforatedPlate(10,5*Math.PI,2,8,2,10),/area/);
+  a.throws(()=>m.perforatedPlate(1e300,1e300,2,8,1,1),/range/);
+});
 test('plate yield counts only the gaps between blanks',()=>{
   a.deepEqual(m.plateYield(320,210,100,100,10),
     {columns:3,rows:2,count:6,rotated:false,leftoverMm2:7200});

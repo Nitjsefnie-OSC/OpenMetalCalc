@@ -24,7 +24,7 @@ async function checkPieces(browser){
           document.querySelector('#calc').addEventListener('submit',()=>window.calcSubmissions++);
         });
         const tabs=await p.getByRole('tab').allTextContents();
-        assert.equal(tabs.length,10);
+        assert.equal(tabs.length,11);
         assert.deepEqual(await p.locator('#tabs .product-name').allTextContents(),['Pipes / tubes','Butt-weld fittings','Forged fittings','Flanges','Plates / sheets','Rods / bars']);
         assert.equal(await p.getByRole('group',{name:'Forged fittings'}).getByRole('tab').count(),0);
         assert.match(await p.getByRole('group',{name:'Flanges'}).innerText(),/WNRF, BLRF, SORF/);
@@ -103,6 +103,29 @@ async function checkPieces(browser){
         assert.equal(await grid.isVisible(),false);
         await p.locator('#f_n').fill('0');
         assert.equal(await p.locator('#f_n').evaluate(el=>el.checkValidity()),true);
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+        await p.getByRole('tab',{name:'Perforated sheet'}).click();
+        assert.equal(await p.locator('#cut').isVisible(),false);
+        for(const [id,value] of Object.entries({f_w:100,f_l:50,f_t:2,f_n:4,f_hole:10,f_pieces:3,density:8,rate:100}))
+          await p.locator('#'+id).fill(String(value));
+        assert.equal(await p.locator('#mainValue').innerText(),'0.225 kg');
+        assert.match(await p.locator('#details').innerText(),/6\.283%/);
+        assert.match(await p.locator('#warning').innerText(),/spacing and edge margins/);
+        await p.locator('#addBOM').click();
+        const line=p.locator('#bomRows tr td');
+        assert.equal(await line.nth(4).innerText(),'0.225');
+        assert.equal(await line.nth(5).innerText(),'22.49');
+        assert.match(await line.nth(1).innerText(),/Holes per sheet: 4/);
+        await p.locator('#f_n').fill('0');
+        await p.locator('#f_hole').fill('0');
+        assert.equal(await p.locator('#mainValue').innerText(),'0.240 kg');
+        await p.locator('#f_n').fill('1');
+        assert.equal(await p.locator('#mainValue').innerText(),'—');
+        await p.locator('#addBOM').click();
+        assert.equal(await p.locator('#bomRows tr').count(),1);
+        await p.locator('#f_pieces').fill('9007199254740992');
+        await p.locator('#f_hole').fill('10');
+        assert.match(await p.locator('#error').innerText(),/Piece count/);
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
         assert.deepEqual(errors,[]);
       }finally{await p.close();}
