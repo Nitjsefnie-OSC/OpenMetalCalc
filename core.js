@@ -87,6 +87,19 @@
     if(removed>=grossArea)throw new Error('Hole area must be smaller than ring area.');
     return {grossKg:grossArea*t*density/1e6,removedKg:removed*t*density/1e6,kg:(grossArea-removed)*t*density/1e6};
   }
+  // Ideal concentric geometry only; no allowance for manufacturing tolerances.
+  function tubeClearance(outerOD,wall,innerOD){
+    outerOD=num(outerOD,'Outer tube outside diameter');
+    wall=num(wall,'Outer tube wall thickness');
+    innerOD=num(innerOD,'Inner tube outside diameter');
+    if(2*wall>=outerOD)throw new Error('Wall thickness must be less than half the outer tube diameter.');
+    const bore=outerOD-2*wall;
+    const raw=bore-innerOD;
+    // Suppress only floating-point roundoff at equality, not a physical tolerance.
+    const roundoff=Number.EPSILON*Math.max(outerOD,innerOD)*4;
+    const diametral=Math.abs(raw)<=roundoff?0:raw;
+    return {bore,diametral,radial:diametral/2,status:diametral>0?'clearance':diametral<0?'interference':'zero'};
+  }
   function mass(length,kgPerM,pieces=1){return num(length,'Length')*num(kgPerM,'Weight per meter')*integer(pieces,'Pieces');}
   function lengthFromMass(kg,kgPerM){return num(kg,'Mass',0,true)/num(kgPerM,'Weight per meter');}
   function piecesFromMass(kg,kgPerPiece){
@@ -118,5 +131,5 @@
   }
   function csvCell(value){const s=String(value??'');const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';}
   function bomCSV(rows){bomTotals(rows);const header=['shape','dimensions','density_g_cm3','pieces','theoretical_mass_kg','estimated_value'];return [header.map(csvCell).join(','),...rows.map(r=>[r.shape,r.dimensions,r.density,r.pieces,Number(r.kg).toFixed(6),r.value===null||r.value===undefined?'':Number(r.value).toFixed(2)].map(csvCell).join(','))].join('\r\n')+'\r\n';}
-  return {materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,perforatedPlate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomGroups,bomCSV,integer,num};
+  return {tubeClearance,materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,perforatedPlate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomGroups,bomCSV,integer,num};
 });

@@ -5,6 +5,28 @@ const path=require('node:path');
 const {readFile}=require('node:fs/promises');
 const assert=require('node:assert/strict');
 
+async function checkTubeClearance(browser){
+  for(const filename of ['index.html','OpenMetalCalc.html']){
+    const p=await browser.newPage({viewport:{width:375,height:812}});
+    try{
+      const errors=[];p.on('pageerror',e=>errors.push(e.message));
+      await p.goto(pathToFileURL(path.resolve(__dirname,'..',filename)).href);
+      const result=p.locator('#tubeFitResult');
+      await p.locator('#tubeOuter').fill('60');
+      await p.locator('#tubeWall').fill('3');
+      for(const [inner,expected] of [['52',/Positive clearance/],['54',/Zero clearance/],['55',/Interference/]]){
+        await p.locator('#tubeInner').fill(inner);
+        await p.locator('#tubeFitForm').getByRole('button',{name:'Check clearance'}).click();
+        assert.match(await result.innerText(),expected,filename+' '+inner);
+      }
+      await p.locator('#tubeWall').fill('30');
+      assert.match(await result.innerText(),/wall|bore|diameter/i,filename+' invalid wall');
+      assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      assert.deepEqual(errors,[]);
+    }finally{await p.close();}
+  }
+}
+
 // Check native form validity as well as the calculator and BOM paths, since
 // live input updates alone can conceal a blocked Calculate submission.
 async function checkPieces(browser){
@@ -233,6 +255,7 @@ async function checkBOMGroups(p){
     await checkBOMGroups(p);
     assert.deepEqual(errors,[]);
     await checkPieces(browser);
+    await checkTubeClearance(browser);
     console.log('Browser smoke tests passed (including Pieces on all shapes, both builds and viewports).');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -102,6 +102,20 @@
 </section><section class="panel" aria-live="polite"><h2>Results</h2><div class="metric"><span id="mainLabel">Theoretical weight</span><strong id="mainValue">—</strong></div><div class="details" id="details"></div>
 <div id="inverseWrap"><div class="divider"></div><h3>Mass → length</h3><label class="field">Available weight (kg)<input type="number" id="inverseKg" value="100" min="0" step="any"></label><div class="metric"><span>Equivalent length</span><strong id="inverseValue">—</strong></div></div>
 <div class="actions"><button class="btn" id="addBOM" type="button">Add to list</button><button class="btn secondary" id="copy" type="button">Copy result</button><span id="copyStatus" class="hint" role="status"></span></div><section class="pieces-fit" id="piecesFit"><div class="divider"></div><h3>Mass → whole pieces</h3><label class="field">Available weight (kg)<input type="number" id="availableMass" min="0" step="any" value="100"></label><div class="metric" role="status"><span>Estimated whole pieces and remainder</span><strong id="pieceCount">—</strong><small id="pieceRemainder"></small></div><p class="hint">Uses the current theoretical weight per piece; excludes process losses.</p></section><p class="note" id="warning">Theoretical estimates only. Actual mass varies by tolerances, exact density and geometry. Do not use for pressure design or certification.</p></section></div>
+<section class="panel reference">
+<h2>Tube nesting clearance</h2>
+<p class="sub">Compare ideal concentric tube dimensions in millimetres. This is a geometric check only.</p>
+<form id="tubeFitForm">
+<div class="fields">
+<label class="field">Outer tube outside diameter (mm)<input id="tubeOuter" type="number" min="0" step="any" value="60" required></label>
+<label class="field">Outer tube wall thickness (mm)<input id="tubeWall" type="number" min="0" step="any" value="3" required></label>
+<label class="field">Inner tube outside diameter (mm)<input id="tubeInner" type="number" min="0" step="any" value="52" required></label>
+</div>
+<div class="actions"><button class="btn" type="submit">Check clearance</button></div>
+</form>
+<p id="tubeFitResult" role="status" aria-live="polite"></p>
+<p class="note">Nominal geometry only. Actual fit depends on dimensional tolerances, ovality and surface condition. No fit certification.</p>
+</section>
 <section class="panel bom"><h2>Material list</h2><p class="sub">Build a bill of materials during this session, then export it as CSV.</p>
 <label class="bom-group"><input type="checkbox" id="groupBOM" aria-controls="bomRows">Group by material and shape</label>
 <p class="hint" id="groupHint" hidden>Each row combines sizes. Values include priced lines only. Turn grouping off to remove a line. CSV always exports the original lines.</p>
@@ -198,6 +212,19 @@
     if(removed>=grossArea)throw new Error('Hole area must be smaller than ring area.');
     return {grossKg:grossArea*t*density/1e6,removedKg:removed*t*density/1e6,kg:(grossArea-removed)*t*density/1e6};
   }
+  // Ideal concentric geometry only; no allowance for manufacturing tolerances.
+  function tubeClearance(outerOD,wall,innerOD){
+    outerOD=num(outerOD,'Outer tube outside diameter');
+    wall=num(wall,'Outer tube wall thickness');
+    innerOD=num(innerOD,'Inner tube outside diameter');
+    if(2*wall>=outerOD)throw new Error('Wall thickness must be less than half the outer tube diameter.');
+    const bore=outerOD-2*wall;
+    const raw=bore-innerOD;
+    // Suppress only floating-point roundoff at equality, not a physical tolerance.
+    const roundoff=Number.EPSILON*Math.max(outerOD,innerOD)*4;
+    const diametral=Math.abs(raw)<=roundoff?0:raw;
+    return {bore,diametral,radial:diametral/2,status:diametral>0?'clearance':diametral<0?'interference':'zero'};
+  }
   function mass(length,kgPerM,pieces=1){return num(length,'Length')*num(kgPerM,'Weight per meter')*integer(pieces,'Pieces');}
   function lengthFromMass(kg,kgPerM){return num(kg,'Mass',0,true)/num(kgPerM,'Weight per meter');}
   function piecesFromMass(kg,kgPerPiece){
@@ -229,7 +256,7 @@
   }
   function csvCell(value){const s=String(value??'');const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';}
   function bomCSV(rows){bomTotals(rows);const header=['shape','dimensions','density_g_cm3','pieces','theoretical_mass_kg','estimated_value'];return [header.map(csvCell).join(','),...rows.map(r=>[r.shape,r.dimensions,r.density,r.pieces,Number(r.kg).toFixed(6),r.value===null||r.value===undefined?'':Number(r.value).toFixed(2)].map(csvCell).join(','))].join('\r\n')+'\r\n';}
-  return {materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,perforatedPlate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomGroups,bomCSV,integer,num};
+  return {tubeClearance,materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,perforatedPlate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomGroups,bomCSV,integer,num};
 });
 </script><script>'use strict';
 const M=OpenMetal, $=id=>document.getElementById(id);
@@ -388,5 +415,16 @@ $('addBOM').onclick=()=>{calculate();if(!last)return;bom.push({material:M.materi
 $('clearBOM').onclick=()=>{bom=[];renderBOM();$('bomStatus').textContent='List cleared.';};
 $('export').onclick=()=>{const blob=new Blob([M.bomCSV(bom)],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);let a=document.createElement('a');a.href=url;a.download='openmetalcalc-bom.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 render();materialChange();renderBOM();
+
+function showTubeClearance(){
+ try{
+  const r=M.tubeClearance($('tubeOuter').value,$('tubeWall').value,$('tubeInner').value);
+  const label={clearance:'Positive clearance',zero:'Zero clearance',interference:'Interference'}[r.status];
+  $('tubeFitResult').textContent=label+' | Bore: '+fmt(r.bore,6)+' mm | Diametral: '+fmt(r.diametral,6)+' mm | Radial: '+fmt(r.radial,6)+' mm';
+ }catch(e){$('tubeFitResult').textContent=e.message;}
+}
+$('tubeFitForm').addEventListener('submit',e=>{e.preventDefault();showTubeClearance();});
+$('tubeFitForm').addEventListener('input',showTubeClearance);
+showTubeClearance();
 </script>
 </body></html>

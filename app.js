@@ -155,3 +155,14 @@ $('addBOM').onclick=()=>{calculate();if(!last)return;bom.push({material:M.materi
 $('clearBOM').onclick=()=>{bom=[];renderBOM();$('bomStatus').textContent='List cleared.';};
 $('export').onclick=()=>{const blob=new Blob([M.bomCSV(bom)],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);let a=document.createElement('a');a.href=url;a.download='openmetalcalc-bom.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 render();materialChange();renderBOM();
+
+function showTubeClearance(){
+ try{
+  const r=M.tubeClearance($('tubeOuter').value,$('tubeWall').value,$('tubeInner').value);
+  const label={clearance:'Positive clearance',zero:'Zero clearance',interference:'Interference'}[r.status];
+  $('tubeFitResult').textContent=label+' | Bore: '+fmt(r.bore,6)+' mm | Diametral: '+fmt(r.diametral,6)+' mm | Radial: '+fmt(r.radial,6)+' mm';
+ }catch(e){$('tubeFitResult').textContent=e.message;}
+}
+$('tubeFitForm').addEventListener('submit',e=>{e.preventDefault();showTubeClearance();});
+$('tubeFitForm').addEventListener('input',showTubeClearance);
+showTubeClearance();

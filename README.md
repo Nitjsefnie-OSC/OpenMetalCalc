@@ -25,6 +25,7 @@ For a complete example with a material list and CSV export, see the [worked work
 
 ## Included
 
+- Ideal tube nesting clearance in mm, including diametral/radial clearance and interference; no fit certification.
 - Circular pipes and tubes: custom dimensions or limited nominal stainless pipe size/schedule lookup.
 - Square/rectangular hollow sections: ideal sharp-corner model.
 - Flat flange rings and discs: simple circular through bolt holes with geometry checks.

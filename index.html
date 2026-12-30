@@ -102,6 +102,20 @@
 </section><section class="panel" aria-live="polite"><h2>Results</h2><div class="metric"><span id="mainLabel">Theoretical weight</span><strong id="mainValue">—</strong></div><div class="details" id="details"></div>
 <div id="inverseWrap"><div class="divider"></div><h3>Mass → length</h3><label class="field">Available weight (kg)<input type="number" id="inverseKg" value="100" min="0" step="any"></label><div class="metric"><span>Equivalent length</span><strong id="inverseValue">—</strong></div></div>
 <div class="actions"><button class="btn" id="addBOM" type="button">Add to list</button><button class="btn secondary" id="copy" type="button">Copy result</button><span id="copyStatus" class="hint" role="status"></span></div><section class="pieces-fit" id="piecesFit"><div class="divider"></div><h3>Mass → whole pieces</h3><label class="field">Available weight (kg)<input type="number" id="availableMass" min="0" step="any" value="100"></label><div class="metric" role="status"><span>Estimated whole pieces and remainder</span><strong id="pieceCount">—</strong><small id="pieceRemainder"></small></div><p class="hint">Uses the current theoretical weight per piece; excludes process losses.</p></section><p class="note" id="warning">Theoretical estimates only. Actual mass varies by tolerances, exact density and geometry. Do not use for pressure design or certification.</p></section></div>
+<section class="panel reference">
+<h2>Tube nesting clearance</h2>
+<p class="sub">Compare ideal concentric tube dimensions in millimetres. This is a geometric check only.</p>
+<form id="tubeFitForm">
+<div class="fields">
+<label class="field">Outer tube outside diameter (mm)<input id="tubeOuter" type="number" min="0" step="any" value="60" required></label>
+<label class="field">Outer tube wall thickness (mm)<input id="tubeWall" type="number" min="0" step="any" value="3" required></label>
+<label class="field">Inner tube outside diameter (mm)<input id="tubeInner" type="number" min="0" step="any" value="52" required></label>
+</div>
+<div class="actions"><button class="btn" type="submit">Check clearance</button></div>
+</form>
+<p id="tubeFitResult" role="status" aria-live="polite"></p>
+<p class="note">Nominal geometry only. Actual fit depends on dimensional tolerances, ovality and surface condition. No fit certification.</p>
+</section>
 <section class="panel bom"><h2>Material list</h2><p class="sub">Build a bill of materials during this session, then export it as CSV.</p>
 <label class="bom-group"><input type="checkbox" id="groupBOM" aria-controls="bomRows">Group by material and shape</label>
 <p class="hint" id="groupHint" hidden>Each row combines sizes. Values include priced lines only. Turn grouping off to remove a line. CSV always exports the original lines.</p>
