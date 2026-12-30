@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenMetalCalc — Metal weight toolkit</title>
 <style>
-:root{font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#e8f0f2;background:#0c1419;color-scheme:dark;--bg:#111e25;--line:#2a3940;--muted:#a2b5bd;--accent:#59d5b1}*{box-sizing:border-box}body{margin:0}button,select,input{font:inherit}header{border-bottom:1px solid var(--line);padding:24px max(24px,calc((100% - 1130px)/2));display:flex;justify-content:space-between;align-items:center;gap:20px}h1{font-size:22px;margin:0;letter-spacing:-.5px}header p{margin:3px 0 0;color:var(--muted);font-size:13px}.pill{border:1px solid #315e56;color:var(--accent);border-radius:99px;padding:6px 12px;font-size:12px;white-space:nowrap}main{max-width:1178px;padding:30px 24px;margin:auto}h2{margin:0 0 8px;font-size:25px;letter-spacing:-.4px}.sub{color:var(--muted);margin:0 0 22px}.layout{display:grid;grid-template-columns:1.15fr .85fr;gap:20px}.panel{background:var(--bg);border:1px solid var(--line);padding:23px;border-radius:16px}.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 22px}.product-group{min-width:0;padding:10px;border:1px solid var(--line);border-radius:10px}.product-name{font-size:13px;font-weight:700;color:#e8f0f2;margin-bottom:6px}.product-options{display:flex;flex-wrap:wrap;gap:6px}.planned-types{font-size:12px;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}.product-group button{max-width:100%;overflow-wrap:anywhere}@media(max-width:560px){.tabs{grid-template-columns:1fr}}.tabs button{padding:10px 12px;border:1px solid var(--line);background:#0f191e;color:#c6d3d7;border-radius:8px;cursor:pointer}.tabs button[aria-selected=true]{background:#1b3934;color:#8fe6cb;border-color:#408d79;font-weight:600}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}select,input{width:100%;min-width:0;background:#0c171d;border:1px solid #34464f;color:#fff;border-radius:8px;padding:11px 12px;outline:none}select:focus,input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.full{grid-column:1/-1}.divider{border-top:1px solid var(--line);margin:20px 0}.btn{border:0;border-radius:9px;background:var(--accent);color:#10251e;font-weight:700;padding:12px 18px;cursor:pointer;min-height:42px}.btn.secondary{background:transparent;color:var(--accent);border:1px solid #43645d}.actions{display:flex;gap:10px;margin-top:21px}.hint{font-size:12px;color:var(--muted);margin:10px 0 0}.metric{background:#0e1a20;border:1px solid var(--line);border-radius:12px;padding:17px;margin:12px 0}.metric strong{font-size:33px;letter-spacing:-.8px;display:block;color:var(--accent);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.metric span{color:var(--muted);font-size:13px}.metric small{font-size:15px;color:#d5e5e7}.details{display:grid;gap:10px;margin:16px 0}.detail{display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding-bottom:9px;color:var(--muted)}.detail b{color:#e8f0f2;text-align:right;overflow-wrap:anywhere}.error{color:#ffaeae;background:#34242a;padding:12px;border-radius:8px;margin-top:14px}.note{border-left:3px solid #53737b;padding:8px 12px;margin:16px 0;color:var(--muted);font-size:12px}.reference{margin-top:22px}.bom{margin-top:22px}.table-scroll{overflow:auto;max-width:100%}table{border-collapse:collapse;width:100%;font-size:13px;min-width:640px}th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--line)}th{color:var(--muted);white-space:nowrap}.compact{font-size:12px;padding:6px 9px;min-height:0}.btn:disabled{opacity:.45;cursor:not-allowed}.bom-summary{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;margin-top:15px}.bom-summary strong{font-size:24px;color:var(--accent)}.reference summary{cursor:pointer;color:var(--accent);font-weight:600}.reference a{color:var(--accent);overflow-wrap:anywhere}footer{max-width:1178px;margin:0 auto;padding:18px 24px;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}@media(max-width:800px){.layout{grid-template-columns:1fr}header{padding:20px}main{padding:20px 14px}.panel{padding:18px}.fields{gap:12px}.metric strong{font-size:28px}}@media(max-width:400px){.fields{grid-template-columns:1fr}.pill{display:none}}
+:root{font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#e8f0f2;background:#0c1419;color-scheme:dark;--bg:#111e25;--line:#2a3940;--muted:#a2b5bd;--accent:#59d5b1}*{box-sizing:border-box}body{margin:0}button,select,input{font:inherit}header{border-bottom:1px solid var(--line);padding:24px max(24px,calc((100% - 1130px)/2));display:flex;justify-content:space-between;align-items:center;gap:20px}h1{font-size:22px;margin:0;letter-spacing:-.5px}header p{margin:3px 0 0;color:var(--muted);font-size:13px}.pill{border:1px solid #315e56;color:var(--accent);border-radius:99px;padding:6px 12px;font-size:12px;white-space:nowrap}main{max-width:1178px;padding:30px 24px;margin:auto}h2{margin:0 0 8px;font-size:25px;letter-spacing:-.4px}.sub{color:var(--muted);margin:0 0 22px}.layout{display:grid;grid-template-columns:1.15fr .85fr;gap:20px}.panel{background:var(--bg);border:1px solid var(--line);padding:23px;border-radius:16px}.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 22px}.product-group{min-width:0;padding:10px;border:1px solid var(--line);border-radius:10px}.product-name{font-size:13px;font-weight:700;color:#e8f0f2;margin-bottom:6px}.product-options{display:flex;flex-wrap:wrap;gap:6px}.planned-types{font-size:12px;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}.product-group button{max-width:100%;overflow-wrap:anywhere}@media(max-width:560px){.tabs{grid-template-columns:1fr}}.tabs button{padding:10px 12px;border:1px solid var(--line);background:#0f191e;color:#c6d3d7;border-radius:8px;cursor:pointer}.tabs button[aria-selected=true]{background:#1b3934;color:#8fe6cb;border-color:#408d79;font-weight:600}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}select,input{width:100%;min-width:0;background:#0c171d;border:1px solid #34464f;color:#fff;border-radius:8px;padding:11px 12px;outline:none}select:focus,input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.full{grid-column:1/-1}.divider{border-top:1px solid var(--line);margin:20px 0}.btn{border:0;border-radius:9px;background:var(--accent);color:#10251e;font-weight:700;padding:12px 18px;cursor:pointer;min-height:42px}.btn.secondary{background:transparent;color:var(--accent);border:1px solid #43645d}.actions{display:flex;gap:10px;margin-top:21px}.hint{font-size:12px;color:var(--muted);margin:10px 0 0}.metric{background:#0e1a20;border:1px solid var(--line);border-radius:12px;padding:17px;margin:12px 0}.metric strong{font-size:33px;letter-spacing:-.8px;display:block;color:var(--accent);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.metric span{color:var(--muted);font-size:13px}.metric small{font-size:15px;color:#d5e5e7}.details{display:grid;gap:10px;margin:16px 0}.detail{display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding-bottom:9px;color:var(--muted)}.detail b{color:#e8f0f2;text-align:right;overflow-wrap:anywhere}.error{color:#ffaeae;background:#34242a;padding:12px;border-radius:8px;margin-top:14px}.note{border-left:3px solid #53737b;padding:8px 12px;margin:16px 0;color:var(--muted);font-size:12px}.reference{margin-top:22px}.bom{margin-top:22px}.table-scroll{overflow:auto;max-width:100%}table{border-collapse:collapse;width:100%;font-size:13px;min-width:640px}th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--line)}th{color:var(--muted);white-space:nowrap}.compact{font-size:12px;padding:6px 9px;min-height:0}.btn:disabled{opacity:.45;cursor:not-allowed}.bom-summary{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;margin-top:15px}.keep{flex-wrap:wrap;align-items:center}.keep .hint{margin:0}.keep [hidden]{display:none}.keep label{display:flex;gap:8px;align-items:center}.keep input{width:auto}.bom-summary strong{font-size:24px;color:var(--accent)}.reference summary{cursor:pointer;color:var(--accent);font-weight:600}.reference a{color:var(--accent);overflow-wrap:anywhere}footer{max-width:1178px;margin:0 auto;padding:18px 24px;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}@media(max-width:800px){.layout{grid-template-columns:1fr}header{padding:20px}main{padding:20px 14px}.panel{padding:18px}.fields{gap:12px}.metric strong{font-size:28px}}@media(max-width:400px){.fields{grid-template-columns:1fr}.pill{display:none}}
 
 #groupBOM{width:auto;min-height:0;accent-color:var(--accent)}
 .bom-group{display:flex;align-items:center;gap:8px;margin:14px 0;cursor:pointer}
@@ -116,11 +116,12 @@
 <p id="tubeFitResult" role="status" aria-live="polite"></p>
 <p class="note">Nominal geometry only. Actual fit depends on dimensional tolerances, ovality and surface condition. No fit certification.</p>
 </section>
-<section class="panel bom"><h2>Material list</h2><p class="sub">Build a bill of materials during this session, then export it as CSV.</p>
+<section class="panel bom"><h2>Material list</h2><p class="sub">Build a bill of materials, then export it as CSV. Closing the page discards the list unless you keep it in this browser.</p>
 <label class="bom-group"><input type="checkbox" id="groupBOM" aria-controls="bomRows">Group by material and shape</label>
 <p class="hint" id="groupHint" hidden>Each row combines sizes. Values include priced lines only. Turn grouping off to remove a line. CSV always exports the original lines.</p>
 <div id="bomEmpty" class="hint">No lines added yet.</div><div class="table-scroll"><table><thead><tr><th>Shape</th><th id="bomColumn">Dimensions</th><th>Density</th><th>Pieces</th><th>Mass (kg)</th><th>Value</th><th></th></tr></thead><tbody id="bomRows"></tbody></table></div>
-<div class="bom-summary"><strong id="bomTotal">0 kg</strong><span id="bomCount"></span><span class="hint" id="bomValue"></span></div><div class="actions"><button class="btn" id="export" type="button">Export CSV</button><button class="btn secondary" id="clearBOM" type="button">Clear list</button><span id="bomStatus" class="hint" role="status"></span></div></section><details class="panel reference"><summary>Unit converter and reference notes</summary><div class="fields" style="margin-top:15px"><label class="field">Millimetres<input id="mm" type="number" min="0" step="any" value="25.4"></label><label class="field">Inches<input id="inches" type="number" min="0" step="any" value="1"></label><label class="field">Kilograms<input id="kg" type="number" min="0" step="any" value="1"></label><label class="field">Pounds<input id="lb" type="number" min="0" step="any" value="2.20462262"></label></div><p class="hint">25.4 mm = 1 inch exactly. NB/DN and NPS are nominal pipe designations, not a direct physical inch conversion.</p><p class="hint">Nominal stainless-steel pipe dimensions are provided for reference only. Verify the applicable standard, edition and material specification before procurement.</p></details>
+<div class="bom-summary"><strong id="bomTotal">0 kg</strong><span id="bomCount"></span><span class="hint" id="bomValue"></span></div><div class="actions"><button class="btn" id="export" type="button">Export CSV</button><button class="btn secondary" id="clearBOM" type="button">Clear list</button><span id="bomStatus" class="hint" role="status"></span></div>
+<div class="actions keep" role="group" aria-label="Saved list"><label id="keepField"><input type="checkbox" id="keepBOM"> Keep this list in this browser</label><button class="btn secondary" id="restoreBOM" type="button" hidden>Restore saved list</button><button class="btn secondary" id="deleteSaved" type="button" hidden>Delete saved list</button><span id="keepStatus" class="hint" role="status"></span></div></section><details class="panel reference"><summary>Unit converter and reference notes</summary><div class="fields" style="margin-top:15px"><label class="field">Millimetres<input id="mm" type="number" min="0" step="any" value="25.4"></label><label class="field">Inches<input id="inches" type="number" min="0" step="any" value="1"></label><label class="field">Kilograms<input id="kg" type="number" min="0" step="any" value="1"></label><label class="field">Pounds<input id="lb" type="number" min="0" step="any" value="2.20462262"></label></div><p class="hint">25.4 mm = 1 inch exactly. NB/DN and NPS are nominal pipe designations, not a direct physical inch conversion.</p><p class="hint">Nominal stainless-steel pipe dimensions are provided for reference only. Verify the applicable standard, edition and material specification before procurement.</p></details>
 <section id="developer-demo" class="panel demo-promo" aria-labelledby="demo-title"><video controls preload="none" playsinline width="960" height="540" poster="media/developer-demo.jpg" aria-label="OpenMetalCalc developer walkthrough"><source src="media/developer-demo.mp4" type="video/mp4">Your browser does not support embedded video.</video><div><h2 id="demo-title">Build OpenMetalCalc with us</h2><p class="sub">See the calculator in action and explore the upcoming features. Open source and MIT licensed.</p><div class="actions"><a class="btn" href="https://github.com/jayeshpatl/OpenMetalCalc/issues">Find an open issue</a><a class="btn secondary" href="https://github.com/jayeshpatl/OpenMetalCalc">View source</a></div><p class="hint">57-second demo · <a href="https://jayeshpatl.github.io/OpenMetalCalc/media/developer-demo.mp4">Open video online</a></p></div></section>
 </main><footer>OpenMetalCalc · Independent community project · Theoretical mass only · MIT-licensed source</footer>
 <script>(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.OpenMetal=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
@@ -256,7 +257,39 @@
   }
   function csvCell(value){const s=String(value??'');const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';}
   function bomCSV(rows){bomTotals(rows);const header=['shape','dimensions','density_g_cm3','pieces','theoretical_mass_kg','estimated_value'];return [header.map(csvCell).join(','),...rows.map(r=>[r.shape,r.dimensions,r.density,r.pieces,Number(r.kg).toFixed(6),r.value===null||r.value===undefined?'':Number(r.value).toFixed(2)].map(csvCell).join(','))].join('\r\n')+'\r\n';}
-  return {tubeClearance,materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,perforatedPlate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomGroups,bomCSV,integer,num};
+  // Saving checks the list with the reader, so that a list is never saved that could not be restored.
+  function bomToJSON(rows){
+    const text=JSON.stringify({version:1,rows:rows.map(({material,code,notes,shape,dimensions,density,pieces,kg,value})=>({material,code,notes,shape,dimensions,density,pieces,kg,value}))});
+    bomFromJSON(text);
+    return text;
+  }
+  function bomFromJSON(text){
+    if(text?.length>1e6)throw new Error('The list is longer than 1,000,000 characters.');
+    let data;
+    try{data=JSON.parse(text);}catch(e){throw new Error('The saved list is not valid JSON.');}
+    if(data?.version!==1||!Array.isArray(data.rows))throw new Error('The saved list has an unknown format.');
+    if(data.rows.length>1000)throw new Error('The list has more than 1000 lines.');
+    const rows=data.rows.map((row,i)=>{
+      const line='Line '+(i+1)+' ';
+      const {shape,dimensions,density,pieces,kg,value}=row??{};
+      if(typeof shape!=='string'||typeof dimensions!=='string')throw new Error(line+'shape and dimensions must be text.');
+      if([density,pieces,kg].some(n=>typeof n!=='number')||(value!==null&&typeof value!=='number'))throw new Error(line+'values must be numbers.');
+      num(density,line+'density');integer(pieces,line+'pieces');num(kg,line+'mass');
+      if(!Number.isSafeInteger(pieces))throw new Error(line+'pieces is too large.');
+      if(value!==null)num(value,line+'value',0,true);
+      const saved={shape,dimensions,density,pieces,kg,value};
+      for(const key of ['material','code','notes']){
+        if(row[key]===undefined)continue;
+        if(typeof row[key]!=='string')throw new Error(line+key+' must be text.');
+        saved[key]=row[key];
+      }
+      return saved;
+    });
+    const totals=bomTotals(rows);
+    if(!Number.isSafeInteger(totals.pieces)||!Number.isFinite(totals.kg)||!Number.isFinite(totals.value))throw new Error('The totals of the list are too large.');
+    return rows;
+  }
+  return {tubeClearance,materials,pipeSizes,pipe,rectangular,bar,solidRectangular,hexBar,bend,reducer,plate,perforatedPlate,plateYield,flange,mass,lengthFromMass,piecesFromMass,pipeLookup,mmToIn,inToMm,kgToLb,lbToKg,bomTotals,bomGroups,bomCSV,bomToJSON,bomFromJSON,integer,num};
 });
 </script><script>'use strict';
 const M=OpenMetal, $=id=>document.getElementById(id);
@@ -409,12 +442,65 @@ function renderBOM(){
  $('bomValue').textContent=totals.priced?fmt(totals.value,2)+' ('+coverage+'same currency assumed)':'No priced lines';
  $('bomEmpty').hidden=bom.length>0;
  $('export').disabled=!bom.length;$('clearBOM').disabled=!bom.length;
+ saveBOM();
 }
 $('groupBOM').onchange=renderBOM;
 $('addBOM').onclick=()=>{calculate();if(!last)return;bom.push({material:M.materials[$('material').value]?.name,shape:last.shape,dimensions:last.dimensions,density:last.density,pieces:last.pieces,kg:last.total,value:last.value});renderBOM();$('bomStatus').textContent='Line added.';};
 $('clearBOM').onclick=()=>{bom=[];renderBOM();$('bomStatus').textContent='List cleared.';};
 $('export').onclick=()=>{const blob=new Blob([M.bomCSV(bom)],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);let a=document.createElement('a');a.href=url;a.download='openmetalcalc-bom.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-render();materialChange();renderBOM();
+// A list left by an earlier visit is never overwritten: it has to be restored or deleted before saving starts again.
+const savedKey='openmetalcalc.bom';
+let saving=false;
+function showSaved(message,{pending=false,readable=false}={}){
+  $('keepField').hidden=pending;$('keepBOM').checked=saving;
+  $('restoreBOM').hidden=!readable;$('deleteSaved').hidden=!pending;
+  $('keepStatus').textContent=message;
+}
+function saveBOM(){
+  if(!saving)return;
+  let text;
+  try{text=M.bomToJSON(bom);}
+  catch(e){saving=false;showSaved('The list was not saved. '+e.message+' Export it as CSV to keep it.');return;}
+  try{localStorage.setItem(savedKey,text);}
+  catch(e){saving=false;showSaved('This browser could not save the list. Export it as CSV to keep it.');}
+}
+function deleteSaved(){
+  try{localStorage.removeItem(savedKey);return true;}
+  catch(e){$('keepStatus').textContent='This browser could not delete the saved list. It may still be there.';return false;}
+}
+// Only the start of a visit may turn saving on from what is stored. Later calls always leave it off.
+function checkSaved(message='',starting=false){
+  saving=false;
+  let text;
+  try{text=localStorage.getItem(savedKey);}
+  catch(e){$('keepBOM').disabled=true;showSaved('This browser does not allow saving the list.');return;}
+  if(text===null){showSaved(message);return;}
+  try{
+    const count=M.bomFromJSON(text).length;
+    // An empty saved list only records the choice to keep it.
+    if(!count){saving=starting;showSaved(message);return;}
+    showSaved(message+'A list with '+count+(count===1?' line':' lines')+' is saved in this browser.',{pending:true,readable:true});
+  }catch(e){showSaved(message+'The list saved in this browser cannot be restored. '+e.message,{pending:true});}
+}
+$('keepBOM').onchange=()=>{
+  saving=$('keepBOM').checked;
+  if(saving){showSaved('Changes to the list are saved in this browser.');saveBOM();return;}
+  if(deleteSaved())showSaved('The saved list is deleted.');
+  else{showSaved($('keepStatus').textContent,{pending:true});$('deleteSaved').focus();}
+};
+$('restoreBOM').onclick=()=>{
+  let rows;
+  try{rows=M.bomFromJSON(localStorage.getItem(savedKey)).concat(bom);}catch(e){checkSaved();return;}
+  try{M.bomToJSON(rows);}catch(e){checkSaved('The saved list was not added to the current one. '+e.message+' ');return;}
+  bom=rows;saving=true;showSaved('List restored. Changes to it are saved in this browser.');renderBOM();$('keepBOM').focus();
+};
+$('deleteSaved').onclick=()=>{if(!deleteSaved())return;checkSaved('The saved list is deleted.');$('keepBOM').focus();};
+const paused='Another tab changed the saved list, so this tab stopped saving. ';
+addEventListener('storage',e=>{
+  if(e.key!==savedKey&&e.key!==null)return;
+  checkSaved(saving||$('keepStatus').textContent.startsWith(paused)?paused:'');
+});
+render();materialChange();renderBOM();checkSaved('',true);
 
 function showTubeClearance(){
  try{
